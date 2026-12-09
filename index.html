@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مستخلصات الرحاب</title>
+<meta name="theme-color" content="#1F3864">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="الرحاب">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  html,body{margin:0;height:100%;background:#F3F5F9;overflow:hidden}
+  #app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;padding-top:env(safe-area-inset-top);box-sizing:border-box}
+  #splash{position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;z-index:2;transition:opacity .35s}
+  #splash img{width:180px;max-width:55vw}
+  #splash .bar{width:120px;height:4px;border-radius:4px;background:#E6EBF3;overflow:hidden}
+  #splash .bar i{display:block;height:100%;width:40%;background:#1F3864;border-radius:4px;animation:mv 1.1s ease-in-out infinite}
+  #splash p{margin:0;font:14px system-ui,sans-serif;color:#6B7280}
+  @keyframes mv{0%{transform:translateX(160%)}100%{transform:translateX(-260%)}}
+  #off{display:none;position:fixed;inset:0;background:#fff;z-index:3;align-items:center;justify-content:center;text-align:center;font:15px system-ui,sans-serif;color:#1F3864;padding:24px}
+</style>
+</head>
+<body>
+<div id="splash"><img src="logo.png" alt="الرحاب للتطوير العقاري"><div class="bar"><i></i></div><p>جاري فتح النظام…</p></div>
+<div id="off"><div><img src="logo.png" alt="" style="width:140px"><p>مفيش اتصال بالإنترنت.<br>اتأكد من النت وافتح التطبيق تاني.</p></div></div>
+<iframe id="app" title="نظام مستخلصات الرحاب" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<script>
+  // رابط النظام على جوجل (Apps Script)
+  var MAIN_URL = 'https://script.google.com/macros/s/AKfycbzjH624M1hBpThPO1SqWrtc6rbycLpsPOg3oJKQsxwit7zr1kvhUej6w1QEvNlz8KD8/exec';
+  (function () {
+    var m = (location.hash || '').match(/(?:^|[#&])t=([^&]+)/);
+    // التوكن بيعدّي للنظام مرة واحدة، وبيتشال من شريط العنوان فورًا
+    if (m) history.replaceState(null, '', location.pathname + location.search);
+    var f = document.getElementById('app');
+    f.addEventListener('load', function () {
+      var s = document.getElementById('splash');
+      setTimeout(function () { s.style.opacity = 0; setTimeout(function () { s.style.display = 'none'; }, 350); }, 600);
+    });
+    f.src = MAIN_URL + '?w=1' + (m ? '#t=' + m[1] : '');
+    if (!navigator.onLine) document.getElementById('off').style.display = 'flex';
+    addEventListener('online', function () { location.reload(); });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  })();
+</script>
+</body>
+</html>
