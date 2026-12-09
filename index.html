@@ -51,24 +51,30 @@
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   })();
 </script>
-<script src="firebase-config.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
-  // إشعارات الموبايل: الإذن والتوكن بيتعملوا هنا (الصفحة الأساسية)، والتوكن بيتبعت للتطبيق اللي جوه عشان يتسجّل للمستخدم
+  // إشعارات الموبايل: الإذن والتوكن بيتعملوا هنا (الصفحة الأساسية)، والتوكن بيتبعت للتطبيق اللي جوه عشان يتسجّل للمستخدم.
+  // إعدادات Firebase العامة بتيجي من التطبيق نفسه (السيرفر بيجيبها بمفتاح الخدمة).
   (function () {
-    var appWin = null, appOrigin = '';
+    var appWin = null, appOrigin = '', cfg = null, reg = null;
     var bar = document.getElementById('pbar');
-    var ok = !!(window.FB_CONFIG && !/^PASTE/.test(FB_CONFIG.apiKey) && !/^PASTE/.test(window.FB_VAPID || 'PASTE') &&
-      'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window && window.firebase);
+    var can = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window && !!window.firebase;
+    function ok() { return can && !!cfg; }
     function send(m) { if (appWin) appWin.postMessage(m, appOrigin); }
-    function state() { return ok ? Notification.permission : 'unsupported'; }
+    function state() { return ok() ? Notification.permission : 'unsupported'; }
+    function swReg() {
+      if (reg) return Promise.resolve(reg);
+      return navigator.serviceWorker.register('sw.js?cfg=' + encodeURIComponent(JSON.stringify(cfg))).then(function (r) { reg = r; return r; });
+    }
+    function init() {
+      if (!firebase.apps.length) firebase.initializeApp(cfg);
+      return firebase.messaging();
+    }
     function token(fresh) {
-      return navigator.serviceWorker.register('sw.js').then(function (reg) {
-        if (!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
-        return firebase.messaging().getToken({ vapidKey: FB_VAPID, serviceWorkerRegistration: reg });
-      }).then(function (t) { if (t) send({ t: 'push-token', token: t, fresh: !!fresh, ua: navigator.userAgent.slice(0, 120) }); })
-        .catch(function (e) { console.warn('push', e); });
+      return swReg().then(function (r) { return navigator.serviceWorker.ready.then(function () { return init().getToken({ serviceWorkerRegistration: r }); }); })
+        .then(function (t) { if (t) send({ t: 'push-token', token: t, fresh: !!fresh, ua: navigator.userAgent.slice(0, 120) }); })
+        .catch(function (e) { console.warn('push', e); send({ t: 'push-state', state: 'error' }); });
     }
     function ask() {
       bar.style.display = 'none';
@@ -81,24 +87,21 @@
       var d = ev.data || {};
       if (d.t === 'rehab-ready') {
         appWin = ev.source; appOrigin = ev.origin;
+        if (d.cfg && d.cfg.apiKey && d.cfg.appId) cfg = d.cfg;
         send({ t: 'push-state', state: state() });
-        if (!ok) return;
+        if (!ok()) return;
+        try { init().onMessage(function (p) {   // والتطبيق مفتوح قدامك
+          var n = p.notification || {};
+          swReg().then(function (r) { r.showNotification(n.title || 'AL REHAB', { body: n.body || '', icon: 'icon-192.png', dir: 'rtl', lang: 'ar' }); });
+        }); } catch (e) {}
         if (Notification.permission === 'granted') token(false);
         else if (Notification.permission === 'default') {
           var later = 0; try { later = Number(localStorage.getItem('rr_push_later') || 0); } catch (e) {}
           if (Date.now() - later > 3 * 864e5) bar.style.display = 'flex';
         }
       }
-      if (d.t === 'push-ask' && ok) { if (Notification.permission === 'default') bar.style.display = 'flex'; else send({ t: 'push-state', state: state() }); }
+      if (d.t === 'push-ask' && ok()) { if (Notification.permission === 'default') bar.style.display = 'flex'; else send({ t: 'push-state', state: state() }); }
     });
-    // والتطبيق مفتوح: نعرض الإشعار بنفسنا (Firebase مش بيعرضه والصفحة قدامك)
-    if (ok) try {
-      if (!firebase.apps.length) firebase.initializeApp(FB_CONFIG);
-      firebase.messaging().onMessage(function (p) {
-        var n = p.notification || {};
-        navigator.serviceWorker.ready.then(function (r) { r.showNotification(n.title || 'AL REHAB', { body: n.body || '', icon: 'icon-192.png', dir: 'rtl', lang: 'ar' }); });
-      });
-    } catch (e) {}
   })();
 </script>
 </body>
