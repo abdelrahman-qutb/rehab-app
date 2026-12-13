@@ -26,22 +26,12 @@
   #pbar button{border:0;border-radius:10px;padding:9px 14px;font:600 14px system-ui,sans-serif;cursor:pointer}
   #pbar .y{background:#E8672F;color:#fff} #pbar .n{background:transparent;color:#C9D3E8}
   #off{display:none;position:fixed;inset:0;background:#fff;z-index:3;align-items:center;justify-content:center;text-align:center;font:15px system-ui,sans-serif;color:#1F3864;padding:24px}
-  #pk{display:none;position:fixed;inset:0;z-index:5;background:rgba(15,25,45,.55);align-items:flex-end;justify-content:center;font-family:system-ui,sans-serif}
-  #pk .bx{background:#fff;width:100%;max-width:460px;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));text-align:center;box-shadow:0 -10px 30px rgba(0,0,0,.2)}
-  #pk img{width:120px;margin-bottom:6px}
-  #pk h3{margin:4px 0 6px;color:#1F3864;font-size:18px}
-  #pk p{margin:0 0 16px;color:#4B5563;font-size:14px;line-height:1.6}
-  #pk .e{color:#B42318;background:#FEF3F2;border-radius:10px;padding:8px 10px;margin:0 0 12px;font-size:13px;display:none}
-  #pk button{display:block;width:100%;border:0;border-radius:12px;padding:14px;font:600 16px system-ui,sans-serif;cursor:pointer;margin-top:8px}
-  #pk .y{background:#1F3864;color:#fff} #pk .n{background:#EEF1F6;color:#1F3864}
-  #pk .fp{font-size:44px;line-height:1;margin:6px 0 8px}
 </style>
 </head>
 <body>
 <div id="splash"><img src="logo.png" alt="الرحاب للتطوير العقاري"><div class="bar"><i></i></div><p>جاري فتح النظام…</p></div>
 <div id="off"><div><img src="logo.png" alt="" style="width:140px"><p>مفيش اتصال بالإنترنت.<br>اتأكد من النت وافتح التطبيق تاني.</p></div></div>
 <div id="pbar" dir="rtl"><b>فعّل الإشعارات عشان توصلك الطلبات والردود على الموبايل</b><button class="y" id="pyes">تفعيل</button><button class="n" id="pno">بعدين</button></div>
-<div id="pk" dir="rtl"><div class="bx"><img src="logo.png" alt=""><div class="fp">👆</div><h3 id="pkT"></h3><p id="pkM"></p><div class="e" id="pkE"></div><button class="y" id="pkY"></button><button class="n" id="pkN"></button></div></div>
 <iframe id="app" title="AL REHAB PROJECTS" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 <script>
   // رابط النظام على جوجل (Apps Script)
@@ -117,77 +107,17 @@
   })();
 </script>
 <script>
-  // الدخول بالبصمة / Face ID: البصمة بتتعمل هنا (الصفحة الأساسية)، والتطبيق اللي جوه بيتأكد منها على السيرفر.
-  // المفتاح السري جوه شريحة أمان الموبايل ومبيطلعش منه؛ هنا بنحفظ رقم المفتاح والإيميل بس.
+  // «افتكر الجهاز»: مفتاح الدخول التلقائي بيتحفظ هنا (صفحة التطبيق على الموبايل) ويتبعت للنظام اللي جوه بس.
   (function () {
-    var appWin = null, appOrigin = '', mode = '', job = null, pending = null;
-    var box = document.getElementById('pk'), T = document.getElementById('pkT'), M = document.getElementById('pkM'), E = document.getElementById('pkE'),
-        Y = document.getElementById('pkY'), N = document.getElementById('pkN');
-    var ok = !!(window.PublicKeyCredential && navigator.credentials);
-    function send(m) { if (appWin) appWin.postMessage(m, appOrigin); }
-    function saved() { try { return JSON.parse(localStorage.getItem('rr_pk') || 'null'); } catch (e) { return null; } }
-    function enc(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-    function dec(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
-    function device() { var u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' + ((u.match(/; ([^;)]+) Build/) || [])[1] ? ' — ' + u.match(/; ([^;)]+) Build/)[1] : '') : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'جهاز'; }
-    function err(m) { E.textContent = m || ''; E.style.display = m ? 'block' : 'none'; }
-    function hide() { box.style.display = 'none'; mode = ''; job = null; err(''); Y.disabled = false; }
-    function show(md, j) {
-      if (box.style.display === 'flex' && mode === md) { job = j; Y.disabled = false; return; }   // تحدّي جديد بعد محاولة فاشلة: الرسالة تفضل
-      mode = md; job = j; err(''); Y.disabled = false;
-      var s = saved();
-      if (md === 'get') { T.textContent = 'أهلاً' + (s && s.name ? ' ' + s.name : ''); M.textContent = 'ادخل ببصمتك أو Face ID'; Y.textContent = '👆 دخول بالبصمة'; N.textContent = 'دخول بحساب جوجل'; }
-      else { T.textContent = 'الدخول بالبصمة'; M.textContent = 'بعد كده لما الجلسة تخلص هتدخل ببصمتك أو Face ID بدل ما تدخل بحساب جوجل كل مرة.'; Y.textContent = 'تفعيل'; N.textContent = 'بعدين'; }
-      box.style.display = 'flex';
-    }
-    function why(e) { return e && e.name === 'NotAllowedError' ? 'اتلغت أو الوقت خلص — دوس تاني.' : e && e.name === 'InvalidStateError' ? 'البصمة متفعّلة على الجهاز ده قبل كده.' : 'حصلت مشكلة: ' + (e && e.message || e); }
-    Y.onclick = function () {
-      err(''); Y.disabled = true;
-      if (mode === 'get') {
-        var s = saved();
-        navigator.credentials.get({ publicKey: { challenge: dec(job.challenge), rpId: job.rpId, timeout: 60000, userVerification: 'required',
-          allowCredentials: s ? [{ type: 'public-key', id: dec(s.id) }] : [] } }).then(function (c) {
-          M.textContent = 'جاري الدخول…';
-          send({ t: 'pk-assert', cred: { id: enc(c.rawId), clientDataJSON: enc(c.response.clientDataJSON), authenticatorData: enc(c.response.authenticatorData), signature: enc(c.response.signature) } });
-        }).catch(function (e) { Y.disabled = false; err(why(e)); send({ t: 'pk-retry' }); });
-      } else if (mode === 'create') {
-        var o = job;
-        navigator.credentials.create({ publicKey: { challenge: dec(o.challenge), rp: { id: o.rpId, name: 'AL REHAB PROJECTS' },
-          user: { id: dec(o.userId), name: o.name, displayName: o.display }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
-          excludeCredentials: (o.exclude || []).map(function (id) { return { type: 'public-key', id: dec(id) }; }), attestation: 'none', timeout: 60000 } }).then(function (c) {
-          pending = { id: enc(c.rawId), email: o.name, name: o.display };
-          M.textContent = 'جاري الحفظ…';
-          send({ t: 'pk-created', cred: { id: enc(c.rawId), clientDataJSON: enc(c.response.clientDataJSON), attestationObject: enc(c.response.attestationObject), device: device() } });
-        }).catch(function (e) { Y.disabled = false; err(why(e)); });
-      }
-    };
-    N.onclick = function () {
-      if (mode === 'create') { try { localStorage.setItem('rr_pk_later', String(Date.now())); } catch (e) {} }
-      hide();
-    };
-    function state() {
-      var s = saved();
-      if (!ok) return send({ t: 'pk-state', avail: false });
-      PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (a) {
-        send({ t: 'pk-state', avail: !!a, has: !!(a && s), email: s ? s.email : '', name: s ? s.name : '' });
-      }).catch(function () { send({ t: 'pk-state', avail: false }); });
-    }
+    var f = document.getElementById('app');
+    try { localStorage.removeItem('rr_pk'); localStorage.removeItem('rr_pk_later'); } catch (e) {}
     addEventListener('message', function (ev) {
+      if (ev.source !== f.contentWindow) return;
       if (!/^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$|^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(ev.origin)) return;
       var d = ev.data || {};
-      if (d.t === 'pk-hello' || d.t === 'rehab-ready') { appWin = ev.source; appOrigin = ev.origin; if (d.t === 'pk-hello') state(); }
-      if (!ok || !appWin || ev.source !== appWin) return;
-      if (d.t === 'pk-get' && d.challenge && saved()) show('get', d);
-      if (d.t === 'pk-create' && d.o && d.o.challenge) {
-        var later = 0; try { later = Number(localStorage.getItem('rr_pk_later') || 0); } catch (e) {}
-        if (!d.auto || Date.now() - later > 7 * 864e5) show('create', d.o);
-      }
-      if (d.t === 'pk-done') hide();
-      if (d.t === 'pk-saved' && pending) { try { localStorage.setItem('rr_pk', JSON.stringify(pending)); } catch (e) {} pending = null; hide(); state(); }
-      if (d.t === 'pk-fail') {
-        if (d.forget) { try { localStorage.removeItem('rr_pk'); } catch (e) {} state(); setTimeout(hide, 3500); }
-        if (box.style.display === 'flex') { Y.disabled = false; err(d.msg || 'حصلت مشكلة'); if (mode === 'get') M.textContent = 'ادخل ببصمتك أو Face ID'; }
-      }
+      if (d.t === 'dev-hello') { var t = ''; try { t = localStorage.getItem('rr_dev') || ''; } catch (e) {} ev.source.postMessage({ t: 'dev-state', token: t }, ev.origin); }
+      if (d.t === 'dev-save' && d.token) { try { localStorage.setItem('rr_dev', String(d.token)); } catch (e) {} }
+      if (d.t === 'dev-forget') { try { localStorage.removeItem('rr_dev'); } catch (e) {} }
     });
   })();
 </script>
