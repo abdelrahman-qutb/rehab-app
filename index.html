@@ -109,10 +109,8 @@
 <script>
   // «افتكر الجهاز»: مفتاح الدخول التلقائي بيتحفظ هنا (صفحة التطبيق على الموبايل) ويتبعت للنظام اللي جوه بس.
   (function () {
-    var f = document.getElementById('app');
     try { localStorage.removeItem('rr_pk'); localStorage.removeItem('rr_pk_later'); } catch (e) {}
     addEventListener('message', function (ev) {
-      if (ev.source !== f.contentWindow) return;
       if (!/^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$|^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(ev.origin)) return;
       var d = ev.data || {};
       if (d.t === 'dev-hello') { var t = ''; try { t = localStorage.getItem('rr_dev') || ''; } catch (e) {} ev.source.postMessage({ t: 'dev-state', token: t }, ev.origin); }
