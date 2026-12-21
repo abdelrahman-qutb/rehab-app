@@ -37,41 +37,115 @@
 <div id="pbar" dir="rtl" role="alert"><b id="ptext"></b><button class="y" id="pyes">تفعيل</button><button class="n" id="pno">بعدين</button></div>
 <iframe id="app" title="AL REHAB PROJECTS" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 <script>
-  // رابط النظام على جوجل (Apps Script)
+  // رابط النظام على جوجل (Apps Script) — للبيانات بس. الشاشات نفسها app.html هنا.
   var MAIN_URL = 'https://script.google.com/macros/s/AKfycbzjH624M1hBpThPO1SqWrtc6rbycLpsPOg3oJKQsxwit7zr1kvhUej6w1QEvNlz8KD8/exec';
+  var GOOGLE = /^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$|^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+  var appFrame = document.getElementById('app');
+  window.fromApp = function (ev) { return ev.source === appFrame.contentWindow && ev.origin === location.origin; };
+
+  // الجسر: إطار مخفي على جوجل بيعدّي الطلبات. اللي لسه ما اتبعتش بيستنى، واللي اتبعت عمره ما بيتبعت تاني.
+  (function () {
+    var br = null, win = null, origin = '', queue = [], retry = null;
+    function reply(id, ok, r, e) { appFrame.contentWindow.postMessage({ t: 'g-res', id: id, ok: ok, r: r, e: e }, location.origin); }
+    function ours(w) { try { for (var i = 0; br && w && i < 6; i++) { if (w === br.contentWindow) return true; if (w.parent === w) return false; w = w.parent; } } catch (e) {} return false; }
+    function send(q) { clearTimeout(q.timer); win.postMessage({ t: 'b-call', id: q.id, fn: q.fn, args: q.args }, origin); }
+    function connect() {
+      if (br) br.remove();
+      win = null;
+      br = document.createElement('iframe'); br.id = 'bridge';
+      br.credentialless = true;   // من غير كوكيز جوجل: أكتر من حساب على المتصفح كان بيوقّع الصفحة (الدخول أصلاً بمفتاح التطبيق) br.setAttribute('aria-hidden', 'true'); br.tabIndex = -1;
+      br.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;top:-10px;border:0;opacity:0';
+      br.src = MAIN_URL + '?b=1';
+      document.body.appendChild(br);
+      clearTimeout(retry); retry = setTimeout(function () { if (!win) connect(); }, 25000);
+    }
+    addEventListener('message', function (ev) {
+      var d = ev.data || {};
+      if (window.fromApp(ev) && d.t === 'g-call') {
+        var q = { id: d.id, fn: d.fn, args: d.args };
+        if (win) return send(q);
+        q.timer = setTimeout(function () { var i = queue.indexOf(q); if (i >= 0) { queue.splice(i, 1); reply(q.id, false, null, 'مفيش اتصال بالسيرفر، جرّب تاني'); } }, 30000);
+        queue.push(q);
+        return;
+      }
+      if (!GOOGLE.test(ev.origin) || !ours(ev.source)) return;   // من الجسر بتاعنا بس
+      if (d.t === 'b-ready') { win = ev.source; origin = ev.origin; clearTimeout(retry); queue.splice(0).forEach(send); }
+      if (d.t === 'b-res' && ev.source === win) reply(d.id, d.ok, d.r, d.e);
+    });
+    addEventListener('online', function () { if (!win) connect(); });
+    window.connectBridge = connect;
+  })();
+
+  // المظهر (فاتح/ليلي) وزرار الرجوع بتاع الموبايل: تاريخ الصفحة بيمشي مع عمق التطبيق، وكل رجوع بيتبعت للتطبيق.
+  (function () {
+    var cur = 0, want = 0, busy = false;
+    function sync() {
+      if (busy) return;
+      while (cur < want) history.pushState({ d: ++cur }, '');
+      if (want < cur) { busy = true; history.go(want - cur); }
+    }
+    addEventListener('message', function (ev) {
+      if (!window.fromApp(ev)) return;
+      var d = ev.data || {};
+      if (d.t === 'theme') {
+        document.documentElement.className = d.dark ? 'dark' : '';
+        var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = d.dark ? '#16213A' : '#1F3864';
+        try { localStorage.setItem('rr_dark', d.dark ? '1' : ''); } catch (e) {}
+      }
+      if (d.t === 'nav') { want = Math.max(0, Math.min(20, Number(d.depth) || 0)); sync(); }
+    });
+    addEventListener('popstate', function (e) {
+      if (!e.state || typeof e.state.d !== 'number') return;
+      var prev = cur; cur = e.state.d;
+      if (busy) { busy = false; sync(); return; }
+      if (cur < prev) { want = cur; appFrame.contentWindow.postMessage({ t: 'back' }, location.origin); }
+    });
+  })();
+
+  // «افتكر الجهاز»: مفتاح الدخول التلقائي على الموبايل نفسه.
+  addEventListener('message', function (ev) {
+    if (!window.fromApp(ev)) return;
+    var d = ev.data || {};
+    if (d.t === 'dev-hello') { var t = ''; try { t = localStorage.getItem('rr_dev') || ''; } catch (e) {} ev.source.postMessage({ t: 'dev-state', token: t }, location.origin); }
+    if (d.t === 'dev-save' && d.token) { try { localStorage.setItem('rr_dev', String(d.token)); } catch (e) {} }
+    if (d.t === 'dev-forget') { try { localStorage.removeItem('rr_dev'); } catch (e) {} }
+  });
+
+  // فتح التطبيق
   (function () {
     var m = (location.hash || '').match(/(?:^|[#&])t=([^&]+)/);
     var o = (location.hash || '').match(/(?:^|[#&])o=([^&]+)/);   // فتح طلب معين من إشعار
     // التوكن بيعدّي للنظام مرة واحدة، وبيتشال من شريط العنوان فورًا
-    if (m || o) history.replaceState(null, '', location.pathname + location.search);
-    var f = document.getElementById('app');
-    var gone = false;
-    function unsplash() { if (gone) return; gone = true; var s = document.getElementById('splash'); s.style.opacity = 0; setTimeout(function () { s.style.display = 'none'; }, 350); }
-    f.addEventListener('load', function () { setTimeout(unsplash, 600); });
-    // التطبيق رسم أول شاشة: شيل الشاشة الافتتاحية فورًا
-    addEventListener('message', function (ev) { if (ev.source && ev.data && ev.data.t === 'theme' && /googleusercontent\.com$/.test(ev.origin)) unsplash(); });
+    try { history.replaceState({ d: 0 }, '', location.pathname + location.search); } catch (e) {}
+    var splash = document.getElementById('splash'), gone = false;
+    function unsplash() { if (gone) return; gone = true; splash.style.opacity = 0; setTimeout(function () { splash.style.display = 'none'; }, 200); }
+    var saved = false; try { saved = !!localStorage.getItem('rr_c_boot'); } catch (e) {}
+    // فيه نسخة محفوظة: مفيش شاشة انتظار خالص
+    if (saved) { gone = true; splash.style.display = 'none'; }
+    addEventListener('message', function (ev) { if (window.fromApp(ev) && ev.data && ev.data.t === 'theme') unsplash(); });
+    appFrame.addEventListener('load', function () { setTimeout(unsplash, 600); });
     var hp = []; if (m) hp.push('t=' + m[1]); if (o) hp.push('o=' + o[1]);
-    f.src = MAIN_URL + '?w=1' + (hp.length ? '#' + hp.join('&') : '');
-    if (!navigator.onLine) document.getElementById('off').style.display = 'flex';
+    appFrame.src = 'app.html' + (hp.length ? '#' + hp.join('&') : '');
+    window.connectBridge();
+    if (!navigator.onLine && !saved) document.getElementById('off').style.display = 'flex';
     addEventListener('online', function () { if (document.getElementById('off').style.display === 'flex') location.reload(); });
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+    var cfg = ''; try { cfg = localStorage.getItem('rr_cfg') || ''; } catch (e) {}
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js' + (cfg ? '?cfg=' + encodeURIComponent(cfg) : '')).catch(function () {});
   })();
 </script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
   // التنبيهات: إضافة التطبيق للشاشة الرئيسية وتفعيل الإشعارات. الإذن والتوكن بيتعملوا هنا (الصفحة الأساسية)،
   // والتوكن بيتبعت للتطبيق اللي جوه عشان يتسجّل للمستخدم. إعدادات Firebase العامة بتيجي من التطبيق نفسه.
   (function () {
     var appWin = null, appOrigin = '', cfg = null, reg = null, install = null, installed = false, hidden = {}, showing = '';
     var bar = document.getElementById('pbar'), text = document.getElementById('ptext'), yes = document.getElementById('pyes');
-    var can = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window && !!window.firebase;
+    function can() { return 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window && !!window.firebase; }
     var ua = navigator.userAgent;
     var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     var mobile = ios || /Android/.test(ua);
     function standalone() { return navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
     function needInstall() { return mobile && !installed && !standalone(); }
-    function ok() { return can && !!cfg; }
+    function ok() { return can() && !!cfg; }
     function send(m) { if (appWin) appWin.postMessage(m, appOrigin); }
     function state() { return ok() ? Notification.permission : 'unsupported'; }
     function tell(st) { send({ t: 'push-state', state: st || state(), needInstall: needInstall(), ios: ios }); }
@@ -94,6 +168,7 @@
     }
     function swReg() {
       if (reg) return Promise.resolve(reg);
+      try { localStorage.setItem('rr_cfg', JSON.stringify(cfg)); } catch (e) {}
       return navigator.serviceWorker.register('sw.js?cfg=' + encodeURIComponent(JSON.stringify(cfg))).then(function (r) { reg = r; return r; });
     }
     function init() {
@@ -120,65 +195,36 @@
     addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); install = e; if (showing === 'install' || !showing) refresh(); });
     addEventListener('appinstalled', function () { installed = true; install = null; tell(); refresh(); });
 
+    var started = false;
+    function start() {
+      if (!appWin || !ok()) return;
+      tell(); refresh();
+      if (!started) {
+        started = true;
+        try { init().onMessage(function (p) {   // والتطبيق مفتوح قدامك
+          var n = p.notification || {};
+          swReg().then(function (r) { r.showNotification(n.title || 'AL REHAB', { body: n.body || '', icon: 'icon-192.png', dir: 'rtl', lang: 'ar' }); });
+        }); } catch (e) {}
+      }
+      if (Notification.permission === 'granted') token(false);
+    }
+    // Firebase بيتحمّل بعد ما التطبيق يفتح، علشان ميأخرش الفتح
+    function load(src, then) { var x = document.createElement('script'); x.src = src; x.onload = then; document.body.appendChild(x); }
+    if (window.firebase) setTimeout(start, 0);
+    else load('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js', function () {
+      load('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js', start); });
     addEventListener('message', function (ev) {
-      if (!/^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$|^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(ev.origin)) return;
+      if (!window.fromApp(ev)) return;
       var d = ev.data || {};
       if (d.t === 'rehab-ready') {
         appWin = ev.source; appOrigin = ev.origin;
         if (d.cfg && d.cfg.apiKey && d.cfg.appId) cfg = d.cfg;
         tell(); refresh();
-        if (!ok()) return;
-        try { init().onMessage(function (p) {   // والتطبيق مفتوح قدامك
-          var n = p.notification || {};
-          swReg().then(function (r) { r.showNotification(n.title || 'AL REHAB', { body: n.body || '', icon: 'icon-192.png', dir: 'rtl', lang: 'ar' }); });
-        }); } catch (e) {}
-        if (Notification.permission === 'granted') token(false);
+        start();
       }
       // المستخدم داس «تفعيل» أو «إضافة» من جوه التطبيق: اعرض الشريط تاني (الضغطة لازم تكون هنا)
       if (d.t === 'push-ask') { hidden = {}; tell(); refresh(); }
       if (d.t === 'install-ask') { delete hidden.install; if (needInstall()) show('install', installHelp(), !ios && install ? 'إضافة' : ''); }
-    });
-  })();
-</script>
-<script>
-  // «افتكر الجهاز»: مفتاح الدخول التلقائي بيتحفظ هنا (صفحة التطبيق على الموبايل) ويتبعت للنظام اللي جوه بس.
-  (function () {
-    try { localStorage.removeItem('rr_pk'); localStorage.removeItem('rr_pk_later'); } catch (e) {}
-    addEventListener('message', function (ev) {
-      if (!/^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$|^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(ev.origin)) return;
-      var d = ev.data || {};
-      if (d.t === 'dev-hello') { var t = ''; try { t = localStorage.getItem('rr_dev') || ''; } catch (e) {} ev.source.postMessage({ t: 'dev-state', token: t }, ev.origin); }
-      if (d.t === 'dev-save' && d.token) { try { localStorage.setItem('rr_dev', String(d.token)); } catch (e) {} }
-      if (d.t === 'dev-forget') { try { localStorage.removeItem('rr_dev'); } catch (e) {} }
-    });
-  })();
-</script>
-<script>
-  // المظهر (فاتح/ليلي) وزرار الرجوع بتاع الموبايل: تاريخ الصفحة بيمشي مع عمق التطبيق، وكل رجوع بيتبعت للتطبيق.
-  (function () {
-    var cur = 0, want = 0, busy = false, win = null, origin = '';
-    var ok = /^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$|^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
-    try { history.replaceState({ d: 0 }, '', location.pathname + location.search); } catch (e) {}
-    function sync() {
-      if (busy) return;
-      while (cur < want) history.pushState({ d: ++cur }, '');
-      if (want < cur) { busy = true; history.go(want - cur); }
-    }
-    addEventListener('message', function (ev) {
-      if (!ok.test(ev.origin)) return;
-      var d = ev.data || {};
-      if (d.t === 'theme') {
-        document.documentElement.className = d.dark ? 'dark' : '';
-        var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = d.dark ? '#16213A' : '#1F3864';
-        try { localStorage.setItem('rr_dark', d.dark ? '1' : ''); } catch (e) {}
-      }
-      if (d.t === 'nav') { win = ev.source; origin = ev.origin; want = Math.max(0, Math.min(20, Number(d.depth) || 0)); sync(); }
-    });
-    addEventListener('popstate', function (e) {
-      if (!e.state || typeof e.state.d !== 'number') return;
-      var prev = cur; cur = e.state.d;
-      if (busy) { busy = false; sync(); return; }
-      if (cur < prev) { want = cur; if (win) win.postMessage({ t: 'back' }, origin); }
     });
   })();
 </script>
