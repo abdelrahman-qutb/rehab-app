@@ -12,8 +12,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>try{if(localStorage.getItem('rr_dark')==='1')document.documentElement.className='dark';}catch(e){}</script>
 <style>
-  html,body{margin:0;height:100%;background:#F3F5F9;overflow:hidden}
+  html,body{margin:0;height:100%;background:#F3F5F9;overflow:hidden;overscroll-behavior:none}
+  html.dark,html.dark body,html.dark #splash,html.dark #off{background:#0F1522}
+  html.dark #splash img,html.dark #off img{background:#fff;border-radius:12px;padding:8px}
   #app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;padding-top:env(safe-area-inset-top);box-sizing:border-box}
   #splash{position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;z-index:2;transition:opacity .35s}
   #splash img{width:180px;max-width:55vw}
@@ -42,14 +45,15 @@
     // التوكن بيعدّي للنظام مرة واحدة، وبيتشال من شريط العنوان فورًا
     if (m || o) history.replaceState(null, '', location.pathname + location.search);
     var f = document.getElementById('app');
-    f.addEventListener('load', function () {
-      var s = document.getElementById('splash');
-      setTimeout(function () { s.style.opacity = 0; setTimeout(function () { s.style.display = 'none'; }, 350); }, 600);
-    });
+    var gone = false;
+    function unsplash() { if (gone) return; gone = true; var s = document.getElementById('splash'); s.style.opacity = 0; setTimeout(function () { s.style.display = 'none'; }, 350); }
+    f.addEventListener('load', function () { setTimeout(unsplash, 600); });
+    // التطبيق رسم أول شاشة: شيل الشاشة الافتتاحية فورًا
+    addEventListener('message', function (ev) { if (ev.source && ev.data && ev.data.t === 'theme' && /googleusercontent\.com$/.test(ev.origin)) unsplash(); });
     var hp = []; if (m) hp.push('t=' + m[1]); if (o) hp.push('o=' + o[1]);
     f.src = MAIN_URL + '?w=1' + (hp.length ? '#' + hp.join('&') : '');
     if (!navigator.onLine) document.getElementById('off').style.display = 'flex';
-    addEventListener('online', function () { location.reload(); });
+    addEventListener('online', function () { if (document.getElementById('off').style.display === 'flex') location.reload(); });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   })();
 </script>
@@ -146,6 +150,35 @@
       if (d.t === 'dev-hello') { var t = ''; try { t = localStorage.getItem('rr_dev') || ''; } catch (e) {} ev.source.postMessage({ t: 'dev-state', token: t }, ev.origin); }
       if (d.t === 'dev-save' && d.token) { try { localStorage.setItem('rr_dev', String(d.token)); } catch (e) {} }
       if (d.t === 'dev-forget') { try { localStorage.removeItem('rr_dev'); } catch (e) {} }
+    });
+  })();
+</script>
+<script>
+  // المظهر (فاتح/ليلي) وزرار الرجوع بتاع الموبايل: تاريخ الصفحة بيمشي مع عمق التطبيق، وكل رجوع بيتبعت للتطبيق.
+  (function () {
+    var cur = 0, want = 0, busy = false, win = null, origin = '';
+    var ok = /^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$|^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+    try { history.replaceState({ d: 0 }, '', location.pathname + location.search); } catch (e) {}
+    function sync() {
+      if (busy) return;
+      while (cur < want) history.pushState({ d: ++cur }, '');
+      if (want < cur) { busy = true; history.go(want - cur); }
+    }
+    addEventListener('message', function (ev) {
+      if (!ok.test(ev.origin)) return;
+      var d = ev.data || {};
+      if (d.t === 'theme') {
+        document.documentElement.className = d.dark ? 'dark' : '';
+        var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = d.dark ? '#16213A' : '#1F3864';
+        try { localStorage.setItem('rr_dark', d.dark ? '1' : ''); } catch (e) {}
+      }
+      if (d.t === 'nav') { win = ev.source; origin = ev.origin; want = Math.max(0, Math.min(20, Number(d.depth) || 0)); sync(); }
+    });
+    addEventListener('popstate', function (e) {
+      if (!e.state || typeof e.state.d !== 'number') return;
+      var prev = cur; cur = e.state.d;
+      if (busy) { busy = false; sync(); return; }
+      if (cur < prev) { want = cur; if (win) win.postMessage({ t: 'back' }, origin); }
     });
   })();
 </script>
