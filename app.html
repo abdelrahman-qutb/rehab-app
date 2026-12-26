@@ -45,7 +45,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .side nav a.on{background:var(--card);color:var(--head);font-weight:600}
 .side .me{padding:14px 18px;border-top:1px solid rgba(255,255,255,.12);font-size:13px;color:#C9D3E8}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
-.top{position:sticky;top:0;z-index:20;background:rgba(243,245,249,.92);backdrop-filter:blur(8px);display:flex;align-items:center;gap:8px;padding:12px 20px;border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;align-items:center;gap:8px;padding:12px 20px;border-bottom:1px solid var(--line)}
 .top h1{font-size:19px;margin:0;flex:1;font-weight:700;color:var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .iconbtn{background:none;border:0;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;cursor:pointer;color:var(--head);position:relative}
 .iconbtn:hover{background:var(--navy-50)}
@@ -210,14 +210,13 @@ html.dark .badge{background:#EF4444}
 /* الحركة */
 html{overscroll-behavior:none}body{overscroll-behavior:none;overflow-x:hidden}
 .sheet .sh-b{overscroll-behavior:contain}
-@keyframes inF{from{opacity:0;transform:translateX(-28px)}}
-@keyframes inB{from{opacity:0;transform:translateX(28px)}}
 @keyframes upIn{from{transform:translateY(100%)}}
 @keyframes fadeIn{from{opacity:0}}
-.in-f{animation:inF .22s ease-out}.in-b{animation:inB .22s ease-out}
-.overlay.open{animation:fadeIn .2s}
+a,button,[onclick]{touch-action:manipulation}
+.bottom a:active,.side nav a:active,.li:active,.quick a:active{opacity:.55}
+.overlay.open{animation:fadeIn .1s}
 .sheet.closing{display:flex;pointer-events:none;transition:transform .2s ease-in,opacity .2s;opacity:0}
-@media(max-width:860px){.sheet.open{animation:upIn .26s cubic-bezier(.2,.8,.2,1)}.sheet.closing{transform:translateY(100%)!important;opacity:1}
+@media(max-width:860px){.sheet.open{animation:upIn .14s ease-out}.sheet.closing{transform:translateY(100%)!important;opacity:1}
   .sheet .sh-h{position:relative;padding-top:20px;touch-action:none}.sheet .sh-h:before{content:'';position:absolute;top:8px;left:50%;width:44px;height:5px;margin-left:-22px;border-radius:4px;background:var(--line)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #netbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:99;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent,#C9A227,transparent);background-size:40% 100%;background-repeat:no-repeat}
@@ -353,7 +352,7 @@ function closeSheet(){
   if(el.classList.contains('open')){el.classList.add('closing');el.classList.remove('open');clearTimeout(CLOSE_T);CLOSE_T=setTimeout(()=>{el.classList.remove('closing');el.style.transform='';},210);}
   $('ov').classList.remove('open');el.dataset.dirty='';navState();
 }
-function anim(el,back){if(!el)return;el.classList.remove('in-f','in-b');void el.offsetWidth;el.classList.add(back?'in-b':'in-f');}
+function anim(){}   // الانتقال فوري من غير حركة
 function sheetBack(){
   const e=SH.pop();if(!e)return closeSheet();
   BACKING=true;
@@ -409,14 +408,16 @@ document.addEventListener('touchstart',e=>{
   const inSheet=sheetOpen()&&!!el.closest('#sheet');
   SW={x:t.clientX,y:t.clientY,at:Date.now(),h:!hScroll(el),
     down:inSheet&&window.innerWidth<=860&&(!!el.closest('.sh-h')&&!el.closest('button')||(!scrolledDown(el)&&!el.closest('.chat'))),mode:''};
+  document.removeEventListener('touchmove',swMove);
+  document.addEventListener('touchmove',swMove,{passive:!SW.down});
 },{passive:true});
-document.addEventListener('touchmove',e=>{
+function swMove(e){
   if(!SW)return;const t=e.touches[0], dx=t.clientX-SW.x, dy=t.clientY-SW.y;
   if(!SW.mode){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;SW.mode=Math.abs(dy)>Math.abs(dx)?(dy>0&&SW.down?'down':'none'):(SW.h?'side':'none');}
   if(SW.mode==='down'){e.preventDefault();$('sheet').style.transition='none';$('sheet').style.transform=`translateY(${Math.max(0,dy)}px)`;}
-},{passive:false});
+}
 function swEnd(e,cancel){
-  const s=SW;SW=null;if(!s)return;
+  const s=SW;SW=null;document.removeEventListener('touchmove',swMove);if(!s)return;
   if(s.mode==='down'){
     const el=$('sheet'), dy=e.changedTouches[0].clientY-s.y;
     el.style.transition='transform .2s';
