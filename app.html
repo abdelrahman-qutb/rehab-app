@@ -280,11 +280,11 @@ function call(fn){
   if(args.length&&args[0]===null&&fn!=='api_devLogin'&&fn!=='api_login') return new Promise(r=>SID_WAIT.push(r)).then(()=>call.apply(null,[fn,SID].concat(args.slice(1))));
   return new Promise((res,rej)=>{
     google.script.run.withSuccessHandler(r=>{
-      if(r&&r.ok){ if(!READ_ONLY.test(fn)){MUT++;syncSoon();if($('view'))$('view').dataset.dirty='';} return res(r.data); }
+      if(r&&r.ok){ if(!READ_ONLY.test(fn)){MUT++;syncSoon();if($('view')&&!(args[1]&&args[1].opId))$('view').dataset.dirty='';} return res(r.data); }
       const m=r?r.error:'خطأ غير معروف';
       if(m==='SESSION_EXPIRED'){ needLogin('الجلسة خلصت، ادخل تاني.'); return rej(new Error(m)); }
       rej(new Error(m));
-    }).withFailureHandler(e=>rej(new Error(e&&e.message||'مفيش اتصال، جرّب تاني')))[fn].apply(null,args);
+    }).withFailureHandler(e=>{const x=new Error(e&&e.message||'مفيش اتصال، جرّب تاني');x.net=true;rej(x);})[fn].apply(null,args);
   });
 }
 let toastT=null;
@@ -476,7 +476,7 @@ function applyBoot(b,quiet){
   if(home)lcSet('home',home);
   if(!quiet||changed){shell();go(quiet&&ROUTE&&ROUTE.v?ROUTE.v:'home');}
   else if(ROUTE.v==='home'&&home&&JSON.stringify(home)!==before)renderHome(home);
-  setBell(b.unread||0);setMsg(b.msgUnread||0);pushHello(b.pushCfg);sidReady();
+  setBell(b.unread||0);setMsg(b.msgUnread||0);pushHello(b.pushCfg);sidReady();outDraw();setTimeout(outFlush,0);
   if((!EMBED||DEV.known)&&!DEV.token) devRegister();   // داخل ومفيش جهاز متسجل
   SYNC_AT=0;setTimeout(()=>sync().then(rerender).catch(()=>{}),200);
   if(PENDING_OPEN){const x=PENDING_OPEN;PENDING_OPEN=null;setTimeout(()=>openEnt(x[0],x[1]),300);}
@@ -566,7 +566,9 @@ function swr(key,load,render,onErr,sheet){
     .catch(e=>{if(!SYNC)busyBar(false);if(at!==now()||e.message==='SESSION_EXPIRED')return;if(shown===null)(onErr||fail)(e);else mark('err');});
 }
 function lcClear(){try{Object.keys(localStorage).filter(k=>k.indexOf('rr_c_')===0).forEach(k=>localStorage.removeItem(k));}catch(e){}}
-function logout(){const t=PUSH.token,dt=DEV.token;lcClear();DEV.token='';devKeep('');clearTimeout(DEV_T);toWrap({t:'dev-forget'});
+function logout(){
+  if(outList().length){ask('فيه حاجات لسه ما اترفعتش. لو خرجت هتتمسح.',{ok:'اخرج وامسحها',danger:true}).then(y=>{if(y){outWrite(outAll().filter(x=>x.u!==lcUser()));logout();}});return;}
+  const t=PUSH.token,dt=DEV.token;lcClear();DEV.token='';devKeep('');clearTimeout(DEV_T);toWrap({t:'dev-forget'});
   (t?call('api_pushUnregister',SID,t).catch(()=>{}):Promise.resolve()).then(()=>dt?call('api_devForget',SID,dt).catch(()=>{}):0).then(()=>call('api_logout',SID)).finally(()=>showLogin('خرجت من النظام.'));}
 
 /* ---------- إشعارات الموبايل: صفحة التطبيق (GitHub) هي اللي بتطلب الإذن وبتجيب التوكن، والتطبيق بيسجّله للمستخدم ---------- */
@@ -665,9 +667,10 @@ function shell(){
       <img class="toplogo" src="${LOGO_MARK}" alt=""><h1 id="title">الرئيسية</h1>
       <button class="iconbtn" onclick="go('messages')" aria-label="الرسائل">${ic('messages')}<span class="badge" id="msgN" style="${BOOT.msgUnread?'':'display:none'}">${BOOT.msgUnread||0}</span></button>
       <button class="iconbtn" onclick="openNotes()" aria-label="الإشعارات">${ic('bell')}<span class="badge" id="bellN" style="${BOOT.unread?'':'display:none'}">${BOOT.unread}</span></button></header>
-      <div class="content" id="view"></div></div>
+      <div id="outbox" style="padding:8px 12px 0"></div><div class="content" id="view"></div></div>
     <nav class="bottom">${bottomKeys.map((k,i)=>(plus&&i===Math.ceil(bottomKeys.length/2)?'<a class="plus" onclick="addMenu()" aria-label="إضافة"><i>+</i>جديد</a>':'')+`<a data-v="${k}" onclick="go('${k}')">${ic(k)}${(nav.find(x=>x[0]===k)||[])[1]}</a>`).join('')+(plus&&bottomKeys.length<2?'<a class="plus" onclick="addMenu()"><i>+</i>جديد</a>':'')}
       <a data-v="more" onclick="moreMenu()">${ic('more')}المزيد</a></nav></div>`;
+  outDraw();setTimeout(outFlush,0);
 }
 function moreMenu(){
   const G=[['الموقع',['home','requests','inspect','messages','mycerts']],['الحسابات',['items','cert','payments','transfers','suppliers','statement','reports','alerts','valio']],['الإدارة',['admin','audit']]];
@@ -873,10 +876,16 @@ function reqFormHtml(r,editing){
 function lastProj(){try{return localStorage.getItem('rr_lastp')||'';}catch(e){return '';}}
 function readReqForm(){return {projectCode:val('f_project'),type:val('f_type'),qty:val('f_qty'),unit:val('f_unit'),needBy:val('f_need'),desc:val('f_desc'),notes:val('f_notes')};}
 function newRequest(){
+  OUT_REPLACE=null;
   openSheet('طلب موقع جديد',reqFormHtml()+`<div id="rq_msg"></div><div class="actions"><button class="btn block" id="rq_btn" onclick="submitReq()">إرسال الطلب</button></div>`);
 }
 function submitReq(){
-  const b=$('rq_btn');busy(b,true,'جاري الإرسال…');try{localStorage.setItem('rr_lastp',val('f_project'));}catch(e){}
+  const b=$('rq_btn');try{localStorage.setItem('rr_lastp',val('f_project'));}catch(e){}
+  const d=readReqForm(), miss=[];
+  if(!d.projectCode)miss.push('المشروع');if(!d.type)miss.push('نوع الطلب');if(!(Number(d.qty)>0))miss.push('الكمية');if(!d.unit.trim())miss.push('الوحدة');if(!d.needBy)miss.push('مطلوب توريده يوم');if(!d.desc.trim())miss.push('البيان');
+  if(miss.length){$('rq_msg').innerHTML=`<div class="err">ناقص: ${miss.join('، ')}</div>`;return;}
+  if(outAdd('api_createRequest',d,'طلب '+d.type+' — '+d.qty+' '+d.unit)){$('sheet').dataset.dirty='';closeSheet();window.scrollTo(0,0);return;}
+  busy(b,true,'جاري الإرسال…');
   call('api_createRequest',SID,readReqForm()).then(id=>{toast('اتبعت الطلب','ok');closeSheet();if(ROUTE.v==='requests')VIEWS.requests();openRequest(id);})
     .catch(e=>{$('rq_msg').innerHTML=`<div class="err">${esc(e.message)}</div>`;busy(b,false);});
 }
@@ -1204,6 +1213,7 @@ function delThing(fn,id,label,btn){
 /* ---------- إضافة كذا بند لنفس المورد مرة واحدة ---------- */
 let ML=0;
 function itemsMultiForm(){
+  OUT_REPLACE=null;
   openSheet('بنود جديدة',sk(4));
   needMeta().then(()=>{
     const L=META.lists;ML=0;
@@ -1261,7 +1271,17 @@ function miCalc(){
 function itemsSave(){
   const d={date:val('mi_date'),project:val('mi_p'),supplier:val('mi_s'),ctype:val('mi_ct'),status:val('mi_st'),lines:miLines()};
   if(!d.lines.length) return toast('ضيف بند واحد على الأقل','bad');
-  const b=$('mi_btn');busy(b,true,'جاري الحفظ…');$('mi_msg').innerHTML='';
+  const b=$('mi_btn');$('mi_msg').innerHTML='';
+  const bad=[];
+  if(!d.date)bad.push('التاريخ');if(!d.project)bad.push('المشروع');if(!d.supplier)bad.push('المورد');if(!d.ctype)bad.push('نوع المستخلص');
+  d.lines.forEach((l,i)=>{const n='بند '+(i+1)+': ';
+    if(!l.type)bad.push(n+'نوع البند');if(!l.unit)bad.push(n+'الوحدة');if(!String(l.desc).trim())bad.push(n+'البيان');
+    if(l.cur===''||!(Number(l.cur)>=0))bad.push(n+'الكمية الحالية');if(l.price===''||!(Number(l.price)>=0))bad.push(n+'سعر الوحدة');
+    if(Number(l.prev||0)<0)bad.push(n+'الكمية السابقة');if(l.ratio!==''&&!(Number(l.ratio)>0&&Number(l.ratio)<=100))bad.push(n+'نسبة الإنجاز');});
+  if(d.lines.length>30)bad.push('أقصى حاجة 30 بند');
+  if(bad.length){$('mi_msg').innerHTML=`<div class="err">راجع: ${esc(bad.join('، '))}</div>`;return;}
+  if(outAdd('api_itemsCreate',d,d.lines.length+' بند — '+d.supplier)){$('sheet').dataset.dirty='';closeSheet();window.scrollTo(0,0);return;}
+  busy(b,true,'جاري الحفظ…');
   call('api_itemsCreate',SID,d).then(list=>{
     toast('اتضاف '+list.length+' بند — '+fmt(list.reduce((s,x)=>s+Number(x.value||0),0)),'ok');
     closeSheet(); if(ROUTE.v==='items') loadItems(); else go('items');
@@ -1280,6 +1300,7 @@ VIEWS.cert=function(){
 };
 function certArgs(){return {project:val('c_p'),from:val('c_f'),to:val('c_t'),supplier:val('c_s')||'الكل'};}
 function certPrev(){
+  if(outBlocked())return;
   $('c_msg').innerHTML='';$('certBox').innerHTML=sk(4);
   call('api_certPreview',SID,certArgs()).then(r=>{
     $('certBox').innerHTML=`<div class="card"><div class="row between"><div><div class="muted">${esc(r.pname)} — ${esc(r.supplier)} — ${esc(r.from)} ← ${esc(r.to)}</div>
@@ -1292,6 +1313,7 @@ function certPrev(){
   }).catch(e=>{$('certBox').innerHTML='';$('c_msg').innerHTML=`<div class="err">${esc(e.message)}</div>`;});
 }
 function certPrint(){
+  if(outBlocked())return;
   const b=$('c_pr');busy(b,true,'جاري تجهيز الـ PDF…');
   call('api_certPrint',SID,certArgs()).then(r=>{$('c_link').innerHTML=downloadPdf(r);toast('الـ PDF جاهز','ok');}).catch(e=>toast(e.message,'bad')).finally(()=>busy(b,false));
 }
@@ -1328,6 +1350,7 @@ function payReqForm(){
 function prArgs(){return {project:val('pr_p'),supplier:val('pr_s'),retention:Number(val('pr_r')||0)/100,amount:val('pr_a'),reason:val('pr_why')};}
 function payReqPrev(quiet){
   if(!val('pr_p')||!val('pr_s')) return;
+  if(outBlocked()){$('prBox').innerHTML='';return;}
   $('pr_msg').innerHTML='';
   call('api_payReqPreview',SID,prArgs()).then(r=>{
     $('prBox').innerHTML=`<div class="kpis">
@@ -1341,6 +1364,7 @@ function payReqPrev(quiet){
   }).catch(e=>{if(!quiet)$('pr_msg').innerHTML=`<div class="err">${esc(e.message)}</div>`;});
 }
 function payReqPrint(){
+  if(outBlocked())return;
   const b=$('pr_btn');busy(b,true,'جاري التجهيز…');
   call('api_payReqPrint',SID,prArgs()).then(r=>{$('pr_link').innerHTML=downloadPdf(r);toast('أمر الصرف '+r.no+' جاهز','ok');payReqPrev(true);})
     .catch(e=>$('pr_msg').innerHTML=`<div class="err">${esc(e.message)}</div>`).finally(()=>busy(b,false));
@@ -1446,6 +1470,7 @@ VIEWS.statement=function(sup){
 };
 function loadStatement(){
   if(!val('st_s'))return;
+  if(outBlocked()){$('stBox').innerHTML='';return;}
   $('stBox').innerHTML=sk(4);
   const f={supplier:val('st_s'),project:val('st_p')||'الكل'};
   swr('st:'+JSON.stringify(f),()=>call('api_statement',SID,f),r=>{
@@ -1505,6 +1530,83 @@ VIEWS.audit=function(){
     $('view').innerHTML=tbl(['الحركة','الوقت','المستخدم','على','التفاصيل','النتيجة'],rows.map(a=>({c:[esc(a.action),`<span class="ltr">${esc(a.ts)}</span>`,`<span class="ltr">${esc(a.email)}</span>`,`${esc(a.entity)} ${esc(a.entity_id)}`,`<span class="diff ltr">${esc(String(a.details).slice(0,300))}</span>`,esc(a.result)]})));
   }).catch(fail);
 };
+/* ================= الحفظ الفوري: طلب جديد وبنود جديدة بيترفعوا في الخلفية =================
+   بيتحفظوا على الموبايل الأول (مفتاح rr_out، مش بيتمسح مع الكاش)، ولكل عملية رقم
+   عشان السيرفر ميسجلهاش مرتين. التعديل والاعتماد وأوامر الصرف لسه بيستنوا السيرفر. */
+let OUT_BUSY=false, OUT_REPLACE=null;
+const OUT_OLD=5*24*3600e3;
+function outAll(){try{return JSON.parse(localStorage.getItem('rr_out')||'[]');}catch(e){return [];}}
+function outWrite(a){try{localStorage.setItem('rr_out',JSON.stringify(a));return true;}catch(e){return false;}}
+function outList(){const u=lcUser();return outAll().filter(x=>x.u===u);}
+function outSet(id,patch){outWrite(outAll().map(x=>x.id===id?Object.assign(x,patch):x));outDraw();}
+function outDrop(id){outWrite(outAll().filter(x=>x.id!==id));outDraw();}
+function outAdd(fn,d,title){
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+  const a=outAll().filter(x=>x.id!==OUT_REPLACE);
+  a.push({id:id,u:lcUser(),fn:fn,d:d,title:title,at:Date.now(),state:'wait',err:''});
+  if(!outWrite(a)) return false;
+  OUT_REPLACE=null;outDraw();setTimeout(outFlush,0);return true;
+}
+function outDraw(){
+  const box=$('outbox');if(!box)return;
+  const a=BOOT?outList():[];
+  box.innerHTML=a.map(e=>{
+    const bad=e.state==='failed'||e.state==='check';
+    const head=e.state==='failed'?'⚠ ما اتسجلش':e.state==='check'?'⚠ راجع القايمة':e.state==='sending'?'⏫ بيترفع…':'⏳ مستني النت';
+    const note=bad?esc(e.err):(e.fn==='api_createRequest'?'لسه ما وصلش للي بعدك.':'لسه ما اتسجلتش في الشيت.');
+    const btns=e.state==='failed'?`<button class="btn sm" onclick='outEdit(${J(e.id)})'>عدّل وابعت تاني</button>`:e.state==='wait'?'<button class="btn sm" onclick="outFlush()">حاول دلوقتي</button>':'';
+    return `<div class="card outrow" style="margin-bottom:8px;border-inline-start:4px solid ${bad?'#C0392B':'#C9A227'}"><b>${head}</b> — ${esc(e.title)}<div class="muted">${note}</div>${bad||btns?`<div class="row" style="margin-top:8px">${btns}${e.state!=='sending'?`<button class="btn sm sec" onclick='outRemove(${J(e.id)})'>امسح</button>`:''}</div>`:''}</div>`;
+  }).join('');
+}
+function outRemove(id){ask('تمسح العملية دي من الموبايل؟ لو لسه ما اترفعتش هتضيع.',{ok:'امسح',danger:true}).then(y=>{if(y)outDrop(id);});}
+function outEdit(id){
+  const e=outList().find(x=>x.id===id);if(!e)return;const d=e.d;
+  const set=(i,v)=>{if($(i))$(i).value=v==null?'':v;};
+  if(e.fn==='api_createRequest'){
+    newRequest();OUT_REPLACE=id;
+    set('f_project',d.projectCode);set('f_type',d.type);set('f_qty',d.qty);set('f_unit',d.unit);set('f_need',d.needBy);set('f_desc',d.desc);set('f_notes',d.notes);
+    return;
+  }
+  itemsMultiForm();OUT_REPLACE=id;
+  needMeta().then(()=>{
+    set('mi_date',d.date);set('mi_p',d.project);set('mi_s',d.supplier);set('mi_ct',d.ctype);set('mi_st',d.status);
+    d.lines.forEach((ln,i)=>{if(i)miAdd();const el=[...document.querySelectorAll('.mi_line')][i];el.querySelectorAll('[data-k]').forEach(x=>x.value=ln[x.dataset.k]==null?'':ln[x.dataset.k]);});
+    miCalc();
+  });
+}
+/* بيرفع واحدة واحدة بالترتيب */
+function outFlush(){
+  if(OUT_BUSY||!BOOT)return;
+  const e=outList().find(x=>x.state==='wait'||x.state==='sending');
+  if(!e){outDraw();return;}
+  if(Date.now()-e.at>OUT_OLD){outSet(e.id,{state:'check',err:'بقالها أيام على الموبايل. راجع القايمة قبل ما تسجلها تاني.'});return outFlush();}
+  OUT_BUSY=true;outSet(e.id,{state:'sending'});
+  let timer;
+  const late=new Promise((_,rej)=>{timer=setTimeout(()=>{const x=new Error('timeout');x.net=true;rej(x);},90000);});
+  Promise.race([call(e.fn,SID,Object.assign({},e.d,{opId:e.id})),late]).then(r=>{
+    clearTimeout(timer);OUT_BUSY=false;outDrop(e.id);
+    if(e.fn==='api_createRequest') toast('اترفع الطلب رقم '+String(r).split(':')[1]+' ✓','ok');
+    else toast('اتسجل '+r.length+' بند — '+fmt(r.reduce((s,x)=>s+Number(x.value||0),0))+' ✓','ok');
+    outRefresh(e.fn);outFlush();
+  },x=>{
+    clearTimeout(timer);OUT_BUSY=false;const m=String(x&&x.message||x);
+    if(m==='SESSION_EXPIRED'||x.net||/lock|timed? ?out|مهلة|Service|internal|unavailable|مفيش اتصال/i.test(m)){outSet(e.id,{state:'wait'});return;}
+    outSet(e.id,{state:/مش متأكد/.test(m)?'check':'failed',err:m});toast('فيه حاجة ما اتسجلتش — بص فوق','bad');outFlush();
+  });
+}
+/* تحديث الشاشة من غير ما يقفل أو يقطع على المستخدم حاجة */
+function outRefresh(fn){
+  if(fn!=='api_itemsCreate'||!ROUTE||ROUTE.v!=='items'||sheetOpen()||typing(false)||!$('itemsBox'))return;
+  const y=window.scrollY;loadItems();window.scrollTo(0,y);
+}
+/* المستخلص وأمر الصرف وكشف الحساب ميتحسبوش وفيه بنود لسه ما اتسجلتش */
+function outBlocked(){
+  if(!outList().some(x=>x.fn==='api_itemsCreate'))return false;
+  outFlush();toast('فيه بنود لسه ما اتسجلتش — بص فوق، وحاول تاني لما تترفع','bad');return true;
+}
+addEventListener('online',outFlush);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')outFlush();});
+setInterval(outFlush,30000);
 
 /* ================= المستخدمين والصلاحيات ================= */
 let AD=null, ATAB='users';
