@@ -2407,6 +2407,10 @@ window.v2Weeks=weeks;window.v2Week=()=>{const now=new Date(today()+'T12:00:00Z')
   const pn0=payNewForm;payNewForm=function(){pn0();if($('pn_p')&&SC)$('pn_p').value=SC;};
   const vp0=VIEWS.payments;VIEWS.payments=function(t){vp0(t||(P('payment.view')?'list':undefined));};
 
+  /* السجل بييجي من السيرفر: ميترسمش لو المستخدم خرج من شاشته */
+  const au0=VIEWS.audit;VIEWS.audit=function(){const c0=call,mine=ROUTE;$('view').innerHTML='<div class="center muted">بيحمّل السجل…</div>';
+    call=function(){return new Promise((ok,no)=>c0.apply(null,arguments).then(r=>{if(ROUTE===mine)ok(r);},e=>{if(ROUTE===mine)no(e);}));};try{au0();}finally{call=c0;}};
+
   // ---------- القايمة ----------
   VIEWS.menu=function(){
     const nav=navItems(),W=['messages','statement','transfers','reports','alerts','valio','export','mycerts'].map(k=>nav.filter(x=>x[0]===k)[0]).filter(Boolean),r=(k,t,n)=>has(k)?`<a onclick="go('${k}')">${ic(k)}<b>${t}</b><span class="muted">${n==null?'':n} ‹</span></a>`:'';
