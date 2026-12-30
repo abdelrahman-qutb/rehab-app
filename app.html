@@ -249,6 +249,7 @@ const IC={
  alerts:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
  messages:'<path d="M4 5h16v11H9l-5 4z"/>',
  mycerts:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h8M9 17h5"/>',
+ claims:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
  inspect:'<path d="M9 3h6v3H9z"/><path d="M7 5H5v16h14V5h-2"/><path d="M9 14l2 2 4-4"/>',
  valio:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 13l2 2 4-4"/>',
  admin:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
@@ -271,7 +272,7 @@ function pct(v){return v===''||v==null||isNaN(Number(v))?'':(Math.round(Number(v
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function daysAgo(n){const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function P(p){return !!(BOOT&&BOOT.perms[p]);}
-const READ_ONLY=/^api_(bootstrap|home|listRequests|getRequest|insList|insGet|items|itemGet|meta|payments|transfers|suppliers|statement|dashboard|matrix|alerts|valio|myCerts|certPreview|editRequests|msgThreads|msgThread|msgContacts|notifications|poll|pushStatus|opsStatus|sync|payReqPreview|trash|devList|audit|adminData|devLogin|devRegister|devForget|login|logout|pushRegister|pushConfig|markRead)$/;
+const READ_ONLY=/^api_(bootstrap|home|listRequests|getRequest|insList|insGet|claims|claimGet|items|itemGet|meta|payments|transfers|suppliers|statement|dashboard|matrix|alerts|valio|myCerts|certPreview|editRequests|msgThreads|msgThread|msgContacts|notifications|poll|pushStatus|opsStatus|sync|payReqPreview|trash|devList|audit|adminData|devLogin|devRegister|devForget|login|logout|pushRegister|pushConfig|markRead)$/;
 let SID_WAIT=[], MUT=0;
 function sidReady(){SID_WAIT.splice(0).forEach(f=>f());}
 function call(fn){
@@ -525,7 +526,7 @@ function sync(){
   return (SYNC=p);
 }
 /* لو الشاشة المفتوحة قائمة واتغيرت، حدّثها من المحفوظ من غير ما تقطع على المستخدم */
-const LIVE_VIEWS={home:'home',requests:'reqs',inspect:'ins',messages:'threads',mycerts:'myc',alerts:'alerts',reports:'reports',transfers:'trs'};
+const LIVE_VIEWS={home:'home',requests:'reqs',inspect:'ins',claims:'clm',messages:'threads',mycerts:'myc',alerts:'alerts',reports:'reports',transfers:'trs'};
 function rerender(changed){
   const k=ROUTE&&LIVE_VIEWS[ROUTE.v];
   if(!k||!changed||changed.indexOf(k)<0||$('sheet').classList.contains('open')||$('view').dataset.dirty||typing(false))return;
@@ -645,6 +646,7 @@ function navItems(){
   n.push(['requests','الطلبات',P('request.view')||P('request.view_own')||P('request.create')||P('request.reply')||P('request.purchase')||P('request.approve_sub')||P('request.approve_gc')]);
   n.push(['messages','الرسائل',true]);
   n.push(['mycerts','مستخلصاتي',!!(BOOT.user.isSub&&(P('cert.view_own')||P('item.view')))]);
+  n.push(['claims',BOOT.user.isSub?'طلب مستخلص':'مستخلصات المقاولين',P('claim.create')||P('claim.gc')||P('claim.owner')]);
   n.push(['inspect','استلام الأعمال',P('inspection.view')||P('inspection.create')||P('inspection.gc')||P('inspection.owner')]);
   n.push(['items','البنود',P('item.view')],['cert','المستخلصات',P('certificate.print')],['payments','أوامر الصرف',P('payment.view')||P('payreq.print')||P('payment.create')],
     ['transfers','تحويل المواد',P('transfer.view')||P('transfer.create')||P('transfer.approve')],['suppliers','الموردين',P('supplier.view')],['statement','كشف حساب',P('report.view')],
@@ -652,12 +654,12 @@ function navItems(){
     ['admin','المستخدمين والصلاحيات',P('admin.manage')],['audit','سجل التدقيق',P('audit.view')]);
   return n.filter(x=>x[2]);
 }
-const TITLES={home:'الرئيسية',messages:'الرسائل',requests:'طلبات الموقع',inspect:'استلام الأعمال',mycerts:'مستخلصاتي',items:'البنود',cert:'إصدار مستخلص',payments:'أوامر الصرف',transfers:'تحويل المواد',suppliers:'الموردين',statement:'كشف حساب مورد',reports:'التقارير',alerts:'التنبيهات',valio:'متابعة عقد فاليو',admin:'المستخدمين والصلاحيات',audit:'سجل التدقيق'};
+const TITLES={home:'الرئيسية',messages:'الرسائل',requests:'طلبات الموقع',inspect:'استلام الأعمال',claims:'مستخلصات المقاولين',mycerts:'مستخلصاتي',items:'البنود',cert:'إصدار مستخلص',payments:'أوامر الصرف',transfers:'تحويل المواد',suppliers:'الموردين',statement:'كشف حساب مورد',reports:'التقارير',alerts:'التنبيهات',valio:'متابعة عقد فاليو',admin:'المستخدمين والصلاحيات',audit:'سجل التدقيق'};
 function shell(){
   const nav=navItems();
   const plus=addList().length>0;
   const has=k=>nav.some(x=>x[0]===k);
-  const bottomKeys=['home'].concat(['requests','inspect','mycerts','items','cert','payments'].filter(has).slice(0,plus&&!BOOT.user.isSub?2:3));
+  const bottomKeys=['home'].concat(['requests','claims','inspect','mycerts','items','cert','payments'].filter(has).slice(0,plus&&!BOOT.user.isSub?2:3));
   $('app').innerHTML=`<div class="app">
     <aside class="side"><div class="brand"><img class="logo" src="${LOGO_MARK}" alt=""><div style="letter-spacing:.3px;font-size:15px;white-space:nowrap">AL REHAB PROJECTS<small style="white-space:normal">الرحاب للتطوير العقاري وإدارة المشروعات</small></div></div>
       <nav>${nav.map(x=>`<a data-v="${x[0]}" onclick="go('${x[0]}')">${ic(x[0])}${x[1]}</a>`).join('')}<div style="margin-top:10px">${themeChips()}</div></nav>
@@ -673,7 +675,7 @@ function shell(){
   outDraw();setTimeout(outFlush,0);
 }
 function moreMenu(){
-  const G=[['الموقع',['home','requests','inspect','messages','mycerts']],['الحسابات',['items','cert','payments','transfers','suppliers','statement','reports','alerts','valio']],['الإدارة',['admin','audit']]];
+  const G=[['الموقع',['home','requests','claims','inspect','messages','mycerts']],['الحسابات',['items','cert','payments','transfers','suppliers','statement','reports','alerts','valio']],['الإدارة',['admin','audit']]];
   const nav=navItems();
   openSheet('كل الأقسام',G.map(g=>{const l=nav.filter(x=>g[1].indexOf(x[0])>=0);return l.length?`<div class="sec-t">${g[0]}</div><div class="quick">${l.map(x=>`<a onclick="closeSheet();go('${x[0]}')"><span class="ic">${ic(x[0])}</span>${x[1]}</a>`).join('')}</div>`:'';}).join('')+
    `<div class="sec-t">المظهر</div><div style="margin-bottom:14px">${themeChips()}</div>`+
@@ -699,6 +701,7 @@ function back(){const r=HIST.pop();if(r)go(r.v,r.arg,true,true);else go('home',n
 function quickActions(){
   const q=[];
   if(BOOT.createProjects.length) q.push(['requests','طلب موقع جديد',"newRequest()"]);
+  if(P('claim.create')&&BOOT.user.isSub) q.push(['claims','مستخلص جديد',"clmNew()"]);
   if(P('inspection.create')) q.push(['inspect','طلب استلام أعمال',"insNew()"]);
   if(P('item.create')) q.push(['items','بند جديد',"itemForm()"]);
   if(P('certificate.print')) q.push(['cert','إصدار مستخلص',"go('cert')"]);
@@ -730,6 +733,7 @@ function renderHome(h){
   {
     let s='';
     const w=(h.mine||[]).map(r=>`<div class="li" onclick='openRequest(${J(r.id)})'><div class="b"><div class="t1">طلب ${esc(r.no)} — ${esc(r.type)}</div><div class="t2">${esc(r.project)} · ${fmt(r.qty)} ${esc(r.unit)}</div></div>${reqPill(r)}</div>`)
+      .concat((h.clmMine||[]).map(r=>`<div class="li" onclick='openClaim(${J(r.id)})'><div class="b"><div class="t1">مستخلص ${esc(r.no)} — ${esc(r.supplier)}</div><div class="t2">${esc(r.projectName)} · ${r.count} بند</div></div>${clmPill(r)}</div>`))
       .concat((h.insMine||[]).map(r=>`<div class="li" onclick='openIns(${J(r.id)})'><div class="b"><div class="t1">استلام ${esc(r.no)} — ${esc(r.work)}</div><div class="t2">${esc(r.projectName)} · ${esc(r.location)}</div></div>${insPill(r)}</div>`));
     if(w.length) s+=`<div class="sec-t">⏳ مستني منك</div>`+w.join('');
     if(h.capacity&&h.capacity.length) s+=h.capacity.map(c=>`<div class="${c.pct>=90?'err':'warnmsg'}">⚠ ${esc(c.label)} مليان ${c.pct}٪ — فاضل ${fmt(c.free)} صف من ${fmt(c.total)}.</div>`).join('');
@@ -778,7 +782,7 @@ function openNote(id,entity,eid){
   openEnt(entity,eid);
 }
 function openEnt(entity,eid){
-  if(entity==='message') openThread(eid); else if(entity==='inspection') openIns(eid); else if(entity==='request') openRequest(eid); else if(entity==='print') go('cert'); else if(entity==='transfer') go('transfers'); else if(entity==='edit_request') go('items');
+  if(entity==='message') openThread(eid); else if(entity==='inspection') openIns(eid); else if(entity==='request') openRequest(eid); else if(entity==='claim') openClaim(eid); else if(entity==='print') go('cert'); else if(entity==='transfer') go('transfers'); else if(entity==='edit_request') go('items');
 }
 function markAll(){setBell(0);document.querySelectorAll('.note.unread').forEach(x=>x.classList.remove('unread'));call('api_markRead',SID,'*').catch(()=>{});}
 
@@ -1005,6 +1009,123 @@ function myCert(i){
   openSheet('مستخلص '+c.cno,`<div class="card"><div class="kv"><div>المشروع</div><div>${esc(c.project)}</div><div>النوع</div><div>${esc(c.ctype||'—')}</div>
     <div>الفترة</div><div>${esc(c.from)}${c.to!==c.from?' ← '+esc(c.to):''}</div><div>الإجمالي</div><div><b>${fmt(c.total)}</b></div></div></div>
     ${tbl(['البيان','التاريخ','الكمية','سعر الوحدة','القيمة','الحالة'],c.items.map(x=>({c:[esc(x.desc),esc(x.date),fmt(x.qty)+' '+esc(x.unit),fmt(x.price),`<b>${fmt(x.value)}</b>`,esc(x.status)]})),'')}`);
+}
+
+/* ================= مستخلص مقاول الباطن ================= */
+let CLM={rows:[],form:{projects:[],items:{}}}, CLMF={st:''}, CLM_OP='', CLM_CUR=null;
+const CLM_ACT={create:'إرسال المستخلص',resubmit:'تعديل وإعادة إرسال',gc_ok:'الخليفة اعتمدت ✓',gc_notes:'ملاحظات الخليفة',owner_ok:'الرحاب اعتمدت وسجلت ✓',owner_notes:'ملاحظات الرحاب'};
+function clmPill(r){const c=r.stage==='done'?'p-green':/notes|posting/.test(r.stage)?'p-red':'p-amber';return `<span class="pill ${c}">${esc(r.stageLabel)}</span>`;}
+VIEWS.claims=function(){swr('clm',()=>call('api_claims',SID),r=>{CLM=r;renderClaims();});};
+function renderClaims(){
+  const rows=CLM.rows.filter(r=>!CLMF.st||(CLMF.st==='me'?r.waitingMe:CLMF.st==='open'?r.stage!=='done':r.stage==='done'));
+  const chip=(v,l)=>`<button class="chip ${CLMF.st===v?'on':''}" onclick="CLMF.st='${v}';renderClaims()">${l}</button>`;
+  const mine=CLM.rows.filter(r=>r.waitingMe).length;
+  $('view').innerHTML=`<div class="row between" style="margin-bottom:10px"><div class="chips" style="margin:0;flex:1">${chip('','الكل')}${mine?chip('me','⏳ مستني منك ('+mine+')'):''}${chip('open','المفتوحة')}${chip('done','المعتمدة')}</div>
+    ${CLM.form.projects.length?`<button class="btn" onclick="clmNew()">${ic('plus')} مستخلص</button>`:''}</div>`+
+    (rows.length?rows.map(r=>`<div class="li" onclick='openClaim(${J(r.id)})'><div class="b"><div class="t1">${esc(r.no)} — ${esc(r.supplier)}</div><div class="t2">${esc(r.projectName)} · ${r.count} بند · ${esc(r.ts.slice(0,10))}</div></div>${clmPill(r)}</div>`).join(''):'<div class="card center muted">مفيش مستخلصات.</div>');
+}
+function clmLine(f,x){
+  const past=f.pastItems;
+  return `<div class="card clm-ln">
+    ${past.length?F('بند اتعمل قبل كده',`<select class="cl_past" onchange="clmPick(this)"><option value="">بند جديد</option>${past.map((p,i)=>`<option value="${i}">${esc(p.desc)} (${esc(p.unit)})</option>`).join('')}</select>`):''}
+    <div class="grid">${F('نوع البند *',`<select class="cl_type">${opts(CLM.form.types,x.type||'')}</select>`)}${F('الوحدة *',`<select class="cl_unit">${opts(CLM.form.units,x.unit||'')}</select>`)}</div>
+    ${F('البيان *',`<input class="cl_desc" maxlength="500" value="${esc(x.desc||'')}">`)}
+    ${F('الكمية الحالية (الجديدة بس) *',`<input class="cl_qty" type="number" inputmode="decimal" step="any" min="0" value="${x.qty==null?'':esc(x.qty)}">`)}
+    <div class="muted cl_prev">${x.prev?'السابقة المسجلة: '+fmt(x.prev):''}</div>
+    <button class="btn sm sec" type="button" onclick="this.closest('.clm-ln').remove()">✕ شيل البند</button></div>`;
+}
+let CLM_PAST=[];
+function clmPick(sel){
+  const box=sel.closest('.clm-ln'),p=CLM_PAST[sel.value];
+  box.querySelector('.cl_type').value=p?p.type:'';box.querySelector('.cl_unit').value=p?p.unit:'';box.querySelector('.cl_desc').value=p?p.desc:'';
+  box.querySelector('.cl_prev').textContent=p?'السابقة المسجلة: '+fmt(p.prev):'';
+}
+/* edit = المستخلص اللي راجع بملاحظات */
+function clmNew(edit){
+  const go2=()=>{
+    const ps=CLM.form.projects;if(!ps.length)return toast('مش متاح لك عمل مستخلص — كلم مدير النظام','bad');
+    CLM_OP='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+    const pr=edit?edit.project:(ps.length===1?ps[0].code:'');
+    openSheet(edit?'تعديل المستخلص '+edit.no:'مستخلص جديد',`<div class="muted">باسم <b>${esc(CLM.form.supplier)}</b> — اكتب الكميات بس، السعر بيحدده المالك.</div>
+      <div class="grid">${F('المشروع *',`<select id="cl_p" ${edit?'disabled':''} onchange="clmProject()">${opts(ps,pr)}</select>`)}${F('نوع المستخلص *',`<select id="cl_c">${opts(CLM.form.ctypes,edit?edit.ctype:'')}</select>`)}</div>
+      <div id="cl_lines"></div><button class="btn sec block" type="button" id="cl_add" onclick="clmAdd()">+ بند</button>
+      <div style="margin-top:12px">${F('ملاحظة',`<textarea id="cl_note" maxlength="1000"></textarea>`)}</div><div id="cl_msg"></div>
+      <div class="actions"><button class="btn block" id="cl_btn" onclick="clmSend(${edit?J(edit.id)+','+Number(edit.rev):''})">إرسال للخليفة</button></div>`,edit?'clmedit:'+edit.id:'clmnew');
+    clmProject();
+    if(edit){$('cl_lines').innerHTML='';edit.lines.forEach(l=>clmAdd({type:l.type,unit:l.unit,desc:l.desc,qty:l.qtySub,prev:l.prev}));}
+  };
+  CLM.form.projects.length?go2():call('api_claims',SID).then(r=>{CLM=r;go2();}).catch(e=>toast(e.message,'bad'));
+}
+function clmProject(){CLM_PAST=CLM.form.items[val('cl_p')]||[];$('cl_lines').innerHTML='';clmAdd();}
+function clmAdd(x){
+  if(!val('cl_p')){$('cl_lines').innerHTML='<div class="muted">اختار المشروع الأول.</div>';$('cl_add').style.display='none';return;}
+  $('cl_add').style.display='';
+  if(document.querySelectorAll('#cl_lines .clm-ln').length>=15)return toast('أقصى حاجة 15 بند','bad');
+  $('cl_lines').insertAdjacentHTML('beforeend',clmLine({pastItems:CLM_PAST},x||{}));
+}
+function clmSend(id,rev){
+  const b=$('cl_btn');
+  const lines=[...document.querySelectorAll('#cl_lines .clm-ln')].map(n=>({type:n.querySelector('.cl_type').value,unit:n.querySelector('.cl_unit').value,desc:n.querySelector('.cl_desc').value,qty:n.querySelector('.cl_qty').value}));
+  const d={project:val('cl_p'),ctype:val('cl_c'),note:val('cl_note'),lines:lines,opId:CLM_OP,rev:rev};
+  busy(b,true,'جاري الإرسال…');
+  (id?call('api_claimResubmit',SID,id,d):call('api_claimCreate',SID,d)).then(nid=>{toast('اتبعت المستخلص للخليفة','ok');$('sheet').dataset.dirty='';closeSheet();if(ROUTE.v==='claims')VIEWS.claims();openClaim(nid);})
+    .catch(e=>{$('cl_msg').innerHTML=`<div class="err">${esc(e.message)}</div>`;busy(b,false);});
+}
+function openClaim(id){
+  openSheet('مستخلص مقاول',sk(3),'c:'+id,()=>openClaim(id));
+  swr('d:c:'+id,()=>call('api_claimGet',SID,id),r=>{CLM_CUR=r;renderClaim(r);},e=>{$('shB').innerHTML=`<div class="err">${esc(e.message)}</div>`;},true);
+}
+function renderClaim(r){
+  $('shT').textContent='مستخلص مقاول '+r.no;
+  const st=r.stage, edit=r.canGc||r.canOwner;
+  const info=x=>`<div class="muted">${esc(x.type)} · كمية المقاول: <b>${fmt(x.qtySub)}</b> ${esc(x.unit)}${x.qtyGc!==''&&x.qtyGc!==x.qtySub?' · الخليفة: <b>'+fmt(x.qtyGc)+'</b>':''}${x.prev!==undefined?' · السابقة: '+fmt(x.prev)+' · الإجمالي: '+fmt(Math.round((x.prev+x.qty)*1000)/1000):''}</div>`;
+  const lines=r.lines.map((x,i)=>`<div class="card"><b>${i+1}. ${esc(x.desc)}</b>${info(x)}
+    ${r.canOwner&&x.prev!==undefined&&!x.matched?'<div class="muted">⚠ بند جديد — مفيش له سابقة متسجلة.</div>':''}
+    ${edit?F('الكمية المعتمدة',`<input class="co_q" data-i="${i}" type="number" inputmode="decimal" step="any" min="0" value="${esc(x.qty)}" oninput="clmSum()">`):''}
+    ${r.canOwner?`<div class="grid">${F('سعر الوحدة *',`<input class="co_p" type="number" inputmode="decimal" step="any" min="0" value="${esc(x.price==null?'':x.price)}" oninput="clmSum()">`,x.price!==''?'آخر سعر مسجل':'')}${F('نسبة الإنجاز ٪',`<input class="co_r" type="number" inputmode="decimal" min="1" max="100" value="${esc(x.ratio||100)}" oninput="clmSum()">`)}</div>`:''}
+    ${!edit?`<div>الكمية: <b>${fmt(x.qty)}</b>${r.money&&x.price!==''?' × '+fmt(x.price)+(x.ratio<100?' × '+fmt(x.ratio)+'٪':''):''}</div>`:''}</div>`).join('');
+  let act='';
+  if(r.canGc) act=`<div class="card" style="border:2px solid var(--amber,#E8A33D)"><h3>مراجعة الخليفة</h3>${F('الملاحظات',`<textarea id="co_n" maxlength="1000" placeholder="مطلوبة لو هترجّعه"></textarea>`)}<div id="co_m"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" onclick="clmGc(true,this)">✓ اعتماد</button><button class="btn sec" onclick="clmGc(false,this)">✎ رجّعه بملاحظات</button></div></div>`;
+  if(r.canOwner) act=`<div class="card" style="border:2px solid var(--amber,#E8A33D)"><h3>اعتماد الرحاب</h3>
+    <div class="grid">${F('تاريخ التسجيل *',`<input id="co_d" type="date" value="${today()}">`)}${F('نوع المستخلص *',`<select id="co_c">${opts((META&&META.lists&&META.lists.certTypes)||[r.ctype],r.ctype)}</select>`)}</div>
+    <div class="okmsg">قيمة المستخلص: <b id="co_t"></b></div>${F('الملاحظات',`<textarea id="co_n" maxlength="1000" placeholder="مطلوبة لو هترجّعه"></textarea>`)}<div id="co_m"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" onclick="clmOwner(true,this)">✓ اعتماد وتسجيل</button><button class="btn sec" onclick="clmOwner(false,this)">✎ رجّعه بملاحظات</button></div></div>`;
+  $('shB').innerHTML=`<div class="card"><div class="row between" style="margin-bottom:8px"><b>${esc(r.supplier)}</b>${clmPill(r)}</div>
+    <div class="kv"><div>المشروع</div><div>${esc(r.projectName)}</div><div>النوع</div><div>${esc(r.ctype)}</div><div>تاريخ الإرسال</div><div>${esc(r.ts.slice(0,10))}</div>
+    ${r.total!==undefined?`<div>القيمة المسجلة</div><div><b>${fmt(r.total)}</b></div>`:''}${r.cnos?`<div>أرقام البنود</div><div class="ltr">${r.cnos.map(esc).join('، ')}</div>`:''}</div></div>
+    ${r.note?`<div class="warnmsg" style="white-space:pre-wrap">${esc(r.note)}</div>`:''}
+    ${st==='posting'?'<div class="err">التسجيل في الشيت وقف في النص. راجع «البنود» قبل أي خطوة — المستخلص مقفول عشان ميتسجلش مرتين.</div>':''}
+    ${lines}${act}
+    ${actBar([r.canEdit&&['✏️ عدّل وابعت تاني','clmNew(CLM_CUR)'],st==='done'&&P('certificate.print')&&['🖨️ اطبع المستخلص','clmPrint()']])}
+    <details class="more"><summary>سجل المستخلص</summary>${tbl(['الحركة','الوقت','بواسطة','الملاحظات'],r.history.slice().reverse().map(h=>({c:[esc(CLM_ACT[h.act]||h.act),`<span class="ltr">${esc(h.ts)}</span>`,esc(h.name),`<span style="white-space:pre-wrap">${esc(h.note)}</span>`]})),'')}</details>`;
+  if(r.canOwner){clmSum();if(!META)needMeta().then(()=>{const c=$('co_c');if(c)c.innerHTML=opts(META.lists.certTypes,r.ctype);});}
+}
+function clmVals(){
+  const q=[...document.querySelectorAll('#shB .co_q')],p=document.querySelectorAll('#shB .co_p'),ra=document.querySelectorAll('#shB .co_r');
+  return q.map((e,i)=>({qty:e.value,price:p[i]?p[i].value:'',ratio:ra[i]?ra[i].value:'',prev:CLM_CUR.lines[i].prev}));
+}
+function clmTotal(){return Math.round(clmVals().reduce((s,x)=>s+(Number(x.qty)||0)*(Number(x.price)||0)*((x.ratio===''?100:Number(x.ratio))/100),0)*100)/100;}
+function clmSum(){const t=$('co_t');if(t)t.textContent=fmt(clmTotal());}
+function clmDone(msg){toast(msg,'ok');$('sheet').dataset.dirty='';if(ROUTE.v==='claims')VIEWS.claims();const id=CLM_CUR.id;closeSheet();openClaim(id);}
+function clmFail(b){return e=>{const m=$('co_m');if(m)m.innerHTML=`<div class="err">${esc(e.message)}</div>`;else toast(e.message,'bad');busy(b,false);};}
+function clmGc(ok,b){
+  const n=val('co_n').trim(),r=CLM_CUR;
+  if(!ok&&!n){$('co_m').innerHTML='<div class="err">اكتب الملاحظات عشان المقاول يعرف يصلّح إيه</div>';return;}
+  const q=[...document.querySelectorAll('#shB .co_q')].map(e=>e.value);
+  (ok?ask('تعتمد الكميات وتبعتها للرحاب؟',{ok:'✓ اعتماد'}):Promise.resolve(true)).then(y=>{if(!y)return;
+    busy(b,true);call('api_claimGc',SID,r.id,ok,n,q,r.rev).then(()=>clmDone(ok?'اتبعت للرحاب':'رجع للمقاول')).catch(clmFail(b));});
+}
+function clmOwner(ok,b){
+  const n=val('co_n').trim(),r=CLM_CUR;
+  if(!ok&&!n){$('co_m').innerHTML='<div class="err">اكتب الملاحظات عشان المقاول يعرف يصلّح إيه</div>';return;}
+  const d={ok:ok,note:n,rev:r.rev,date:val('co_d'),ctype:val('co_c'),lines:clmVals()};
+  (ok?ask('تعتمد المستخلص بقيمة '+fmt(clmTotal())+' وتسجله في الشيت؟',{ok:'✓ اعتماد وتسجيل'}):Promise.resolve(true)).then(y=>{if(!y)return;
+    busy(b,true,'جاري التسجيل…');call('api_claimOwner',SID,r.id,d).then(()=>clmDone(ok?'اتعتمد واتسجل':'رجع للمقاول')).catch(clmFail(b));});
+}
+function clmPrint(){
+  const r=CLM_CUR;closeSheet();go('cert');
+  needMeta().then(()=>setTimeout(()=>{if(!$('c_p'))return;$('c_p').value=r.project;$('c_s').value=r.supplier;$('c_f').value=r.date;$('c_t').value=r.date;certPrev();},0));
 }
 
 /* ================= استلام الأعمال ================= */
