@@ -1957,7 +1957,7 @@ start();
   const orig=window.sync;
   // من غير تعديل منك: مفيش داعي نسأل الشيت. (مرة كل ٣ دقايق احتياطي)
   window.sync=function(){
-    if(on&&!dirty()&&lcUser()===who&&Date.now()-lastOrig<180000){fresh();return Promise.resolve([]);}
+    if(on&&!dirty()&&lcUser()===who&&Date.now()-lastOrig<55000){fresh();return Promise.resolve([]);}
     lastOrig=Date.now();return orig.apply(this,arguments);
   };
   function push(){
