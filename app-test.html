@@ -1939,9 +1939,15 @@ function saveUserRole(email){
   /* قيمة جزء كامل (ممكن يكون متقسم) */
   function V(k){
     if(val_[k]!==undefined)return val_[k];
-    const p=Object.keys(docs).map(i=>docs[i]).filter(d=>d.k===k||d.k.indexOf(k+'~')===0).sort((a,b)=>a.i-b.i);
+    if(k==='items'){const h=whole('items');if(!h)return undefined;return (val_[k]={count:h.count,total:h.total,rows:blocks('items#').reduce((a,n)=>a.concat(whole(n)),[]).sort((a,b)=>b.row-a.row)});}
+    if(k==='D.item'||k==='D.stm')return (val_[k]=blocks(k+'#').reduce((o,n)=>Object.assign(o,whole(n)),{}));
+    const v=whole(k);if(v!==undefined)val_[k]=v;return v;
+  }
+  const blocks=p=>{const s={};Object.keys(docs).forEach(i=>{const n=docs[i].k;if(n.indexOf(p)===0)s[n]=1;});return Object.keys(s);};
+  function whole(k){
+    const p=Object.keys(docs).map(i=>docs[i]).filter(d=>d.k===k).sort((a,b)=>a.i-b.i);
     if(!p.length||p.length<p[0].n)return undefined;
-    try{return (val_[k]=JSON.parse(p.map(d=>d.v).join('')));}catch(e){return undefined;}
+    try{return JSON.parse(p.map(d=>d.v).join(''));}catch(e){return undefined;}
   }
   const copy=v=>JSON.parse(JSON.stringify(v));
   const num=v=>{const n=Number(v);return isFinite(n)?n:0;};
@@ -1961,17 +1967,21 @@ function saveUserRole(email){
     api_meta:()=>get('meta'),api_home:()=>get('home'),api_listRequests:()=>get('reqs'),api_insList:()=>get('ins'),api_claims:()=>get('clm'),api_items:items,
     api_editRequests:()=>get('ers'),api_notifications:()=>get('notes'),api_msgThreads:()=>get('threads'),api_msgContacts:()=>get('contacts'),api_myCerts:()=>get('myc'),
     api_payments:pays,api_transfers:()=>get('trs'),api_suppliers:()=>get('sups'),api_alerts:()=>get('alerts'),api_dashboard:()=>get('dash'),api_matrix:()=>get('matrix'),api_valio:()=>get('valio'),
-    api_adminData:()=>get('admin'),api_trash:()=>get('trash'),api_opsStatus:()=>get('ops'),api_audit:()=>get('audit'),
+    api_adminData:()=>get('admin'),api_trash:()=>get('trash'),api_opsStatus:()=>get('ops'),
     api_getRequest:id=>one('D.req',id),api_insGet:id=>one('D.ins',id),api_claimGet:id=>one('D.clm',id),api_itemGet:r=>one('D.item',r),
     api_statement:f=>one('D.stm',f.supplier+'|'+(f.project||'الكل')),
     api_sync:()=>Promise.resolve({same:true,unread:BOOT.unread,msgUnread:BOOT.msgUnread})
   };
-  const DIRECT=/^api_(v2|v2Open|v2Export|login|logout|devLogin|devRegister|devForget|devList|devRevoke)$/;
+  const DIRECT=/^api_(v2|v2Fan|v2Open|v2Export|login|logout|devLogin|devRegister|devForget|devList|devRevoke)$/;
   const QUIET=/^api_push/;
   /* الحفظ: السيرفر بيراجع ويحفظ في Firebase، وبيرجّع الأجزاء اللي اتغيرت فالشاشة تتحدث فورًا */
   function remote(fn,args){
-    return orig('api_v2',SID,fn,args).then(x=>{window.V2T=x.T;if(x.up.length||x.gone.length){x.up.forEach(d=>{docs[d.id]=d;store(d.id,d);});x.gone.forEach(id=>{delete docs[id];localStorage.removeItem(PFX+id);});val_={};head();}return x.d;});
+    const have={};Object.keys(docs).forEach(id=>have[id]=docs[id].h);
+    return orig('api_v2',SID,fn,args,have).then(x=>{if(x.up.length||x.gone.length){saves++;tries=0;hold=true;lastQ=null;fanOut();}window.V2T=x.T;if(x.up.length||x.gone.length){x.up.forEach(d=>{docs[d.id]=d;store(d.id,d);});x.gone.forEach(id=>{delete docs[id];localStorage.removeItem(PFX+id);});val_={};head();}return x.d;});
   }
+  let fanT=null,fanBusy=false,hold=false,lastQ=null;
+  function fanOut(){clearTimeout(fanT);fanT=setTimeout(()=>{if(fanBusy)return fanOut();fanBusy=true;const s=saves;orig('api_v2Fan',SID).then(n=>{fanBusy=false;if(s!==saves)return;hold=false;if(!n&&lastQ){const q=lastQ;lastQ=null;snap(q);}}).catch(()=>{fanBusy=false;if(tries++<5)fanT=setTimeout(fanOut,15000);else hold=false;});},400);}
+  let saves=0,tries=0;
   call=function(fn,sid){
     const args=[].slice.call(arguments,2);
     if(DIRECT.test(fn))return orig.apply(null,arguments);
@@ -2003,7 +2013,7 @@ function saveUserRole(email){
   const sdk=()=>window.firebase&&firebase.firestore?Promise.resolve():load('firebase-app-compat.js').then(()=>load('firebase-auth-compat.js')).then(()=>load('firebase-firestore-compat.js'));
   const mk=cfg=>firebase.apps.filter(a=>a.name==='v2')[0]||firebase.initializeApp(cfg,'v2');
   function stop(){gen++;who='';ready=false;docs={};val_={};try{localStorage.removeItem(KEY);}catch(e){}if(unsub){unsub();unsub=null;}if(app)app.auth().signOut().catch(()=>{});}
-  function listen(uid,g){t0=Date.now();unsub=app.firestore().collection('v2view').doc(uid).collection('d').onSnapshot(q=>{if(g===gen&&!q.metadata.fromCache)snap(q);},e=>{if(g!==gen)return;badge('غير متصل',1);who='';retry=Date.now()+8000;localStorage.removeItem(KEY);});}
+  function listen(uid,g){t0=Date.now();unsub=app.firestore().collection('v2view').doc(uid).collection('d').onSnapshot(q=>{if(g!==gen||q.metadata.fromCache)return;if(hold){lastQ=q;return;}snap(q);},e=>{if(g!==gen)return;badge('غير متصل',1);who='';retry=Date.now()+8000;localStorage.removeItem(KEY);});}
   function open(){
     const s=saved(),g=++gen;opening=true;
     sdk().then(()=>{if(g!==gen)return;
@@ -2013,6 +2023,7 @@ function saveUserRole(email){
     }).catch(e=>{if(g!==gen)return;badge(String(e&&e.message||e),1);retry=Date.now()+8000;}).finally(()=>{opening=false;});
   }
   readDisk();
+  let healed=false;setInterval(()=>{if(!healed&&SID&&who&&ready){healed=true;orig('api_v2Fan',SID).catch(()=>{});}},2000);
   setInterval(()=>{if(ON_LOGIN&&who){stop();return;}if(!who&&!opening&&Date.now()>retry&&(SID||saved()))open();},300);
   /* خروج: امسح النسخة */
   const lc0=lcClear;lcClear=function(){lc0();if(who||ready)stop();};
@@ -2045,6 +2056,7 @@ function saveUserRole(email){
   };
   window.v2Html=r=>{const x=PR[r.doc](r);return `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(r.name.replace(/\.pdf$/,''))}</title><style>@page{size:A4 ${x[0]};margin:8mm}${CSS}</style></head><body class="${r.doc}">${x[1]}</body></html>`;};
   window.v2Print=r=>{const w=window.open('','_blank');if(!w){toast('المتصفح منع نافذة الطباعة — اسمح بيها وجرّب تاني','bad');return;}w.document.write(v2Html(r));w.document.close();setTimeout(()=>{w.focus();w.print();},500);};
+  pushBanner=function(){return '';};
   let last=[];
   downloadPdf=function(r){last.push(r);return `<button class="btn ghost" onclick="v2PrintN(${last.length-1})">${ic('print')} افتح للطباعة أو الحفظ PDF</button>`;};
   window.v2PrintN=i=>v2Print(last[i]);
