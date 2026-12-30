@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AL REHAB (تجريبي)</title>
+<meta name="theme-color" content="#1F3864">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AL REHAB">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>try{if(localStorage.getItem('rr_dark')==='1')document.documentElement.className='dark';}catch(e){}</script>
+<style>
+  html,body{margin:0;height:100%;background:#F3F5F9;overflow:hidden;overscroll-behavior:none}
+  html.dark,html.dark body,html.dark #splash,html.dark #off{background:#0F1522}
+  html.dark #splash img,html.dark #off img{background:#fff;border-radius:12px;padding:8px}
+  #app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;padding-top:env(safe-area-inset-top);box-sizing:border-box}
+  #splash{position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;z-index:2;transition:opacity .35s}
+  #splash img{width:180px;max-width:55vw}
+  #splash .bar{width:120px;height:4px;border-radius:4px;background:#E6EBF3;overflow:hidden}
+  #splash .bar i{display:block;height:100%;width:40%;background:#1F3864;border-radius:4px;animation:mv 1.1s ease-in-out infinite}
+  #splash p{margin:0;font:14px system-ui,sans-serif;color:#6B7280}
+  @keyframes mv{0%{transform:translateX(160%)}100%{transform:translateX(-260%)}}
+  #pbar{display:none;flex-wrap:wrap;position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:4;background:#1F3864;color:#fff;border-radius:14px;padding:12px 14px;font:14px system-ui,sans-serif;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  #pbar b{flex:1;min-width:200px;font-weight:600;line-height:1.7}
+  #pbar button{border:0;border-radius:10px;padding:9px 14px;font:600 14px system-ui,sans-serif;cursor:pointer}
+  #pbar .y{background:#E8672F;color:#fff} #pbar .n{background:transparent;color:#C9D3E8}
+  #off{display:none;position:fixed;inset:0;background:#fff;z-index:3;align-items:center;justify-content:center;text-align:center;font:15px system-ui,sans-serif;color:#1F3864;padding:24px}
+</style>
+</head>
+<body>
+<div id="splash"><img src="logo.png" alt="الرحاب للتطوير العقاري"><div class="bar"><i></i></div><p>جاري فتح النظام…</p></div>
+<div id="off"><div><img src="logo.png" alt="" style="width:140px"><p>مفيش اتصال بالإنترنت.<br>اتأكد من النت وافتح التطبيق تاني.</p></div></div>
+<div id="pbar" dir="rtl" role="alert"><b id="ptext"></b><button class="y" id="pyes">تفعيل</button><button class="n" id="pno">بعدين</button></div>
+<iframe id="app" title="AL REHAB PROJECTS" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<script>
+  // رابط النظام على جوجل (Apps Script) — للبيانات بس. الشاشات نفسها app.html هنا.
+  var MAIN_URL = 'https://script.google.com/macros/s/AKfycbwg1Y3Kh0_7EYkoba9YU5_KzmjuMVPWT6CuxeGcN8-ASfyBkoD36z8OoFeDJjGV1ZMA/exec';
+  var GOOGLE = /^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$|^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+  var appFrame = document.getElementById('app');
+  window.fromApp = function (ev) { return ev.source === appFrame.contentWindow && ev.origin === location.origin; };
+
+  // الجسر: إطار مخفي على جوجل بيعدّي الطلبات. اللي لسه ما اتبعتش بيستنى، واللي اتبعت عمره ما بيتبعت تاني.
+  (function () {
+    var br = null, win = null, origin = '', queue = [], retry = null;
+    function reply(id, ok, r, e) { appFrame.contentWindow.postMessage({ t: 'g-res', id: id, ok: ok, r: r, e: e }, location.origin); }
+    function ours(w) { try { for (var i = 0; br && w && i < 6; i++) { if (w === br.contentWindow) return true; if (w.parent === w) return false; w = w.parent; } } catch (e) {} return false; }
+    function send(q) { clearTimeout(q.timer); win.postMessage({ t: 'b-call', id: q.id, fn: q.fn, args: q.args }, origin); }
+    function connect() {
+      if (br) br.remove();
+      win = null;
+      br = document.createElement('iframe'); br.id = 'bridge';
+      br.credentialless = true;   // من غير كوكيز جوجل: أكتر من حساب على المتصفح كان بيوقّع الصفحة (الدخول أصلاً بمفتاح التطبيق) br.setAttribute('aria-hidden', 'true'); br.tabIndex = -1;
+      br.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;top:-10px;border:0;opacity:0';
+      br.src = MAIN_URL + '?b=1';
+      document.body.appendChild(br);
+      clearTimeout(retry); retry = setTimeout(function () { if (!win) connect(); }, 25000);
+    }
+    addEventListener('message', function (ev) {
+      var d = ev.data || {};
+      if (window.fromApp(ev) && d.t === 'g-call') {
+        var q = { id: d.id, fn: d.fn, args: d.args };
+        if (win) return send(q);
+        q.timer = setTimeout(function () { var i = queue.indexOf(q); if (i >= 0) { queue.splice(i, 1); reply(q.id, false, null, 'مفيش اتصال بالسيرفر، جرّب تاني'); } }, 30000);
+        queue.push(q);
+        return;
+      }
+      if (!GOOGLE.test(ev.origin) || !ours(ev.source)) return;   // من الجسر بتاعنا بس
+      if (d.t === 'b-ready') { win = ev.source; origin = ev.origin; clearTimeout(retry); queue.splice(0).forEach(send); }
+      if (d.t === 'b-res' && ev.source === win) reply(d.id, d.ok, d.r, d.e);
+    });
+    addEventListener('online', function () { if (!win) connect(); });
+    window.connectBridge = connect;
+  })();
+
+  // المظهر (فاتح/ليلي) وزرار الرجوع بتاع الموبايل: تاريخ الصفحة بيمشي مع عمق التطبيق، وكل رجوع بيتبعت للتطبيق.
+  (function () {
+    var cur = 0, want = 0, busy = false;
+    function sync() {
+      if (busy) return;
+      while (cur < want) history.pushState({ d: ++cur }, '');
+      if (want < cur) { busy = true; history.go(want - cur); }
+    }
+    addEventListener('message', function (ev) {
+      if (!window.fromApp(ev)) return;
+      var d = ev.data || {};
+      if (d.t === 'theme') {
+        document.documentElement.className = d.dark ? 'dark' : '';
+        var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = d.dark ? '#16213A' : '#1F3864';
+        try { localStorage.setItem('rr_dark', d.dark ? '1' : ''); } catch (e) {}
+      }
+      if (d.t === 'nav') { want = Math.max(0, Math.min(20, Number(d.depth) || 0)); sync(); }
+    });
+    addEventListener('popstate', function (e) {
+      if (!e.state || typeof e.state.d !== 'number') return;
+      var prev = cur; cur = e.state.d;
+      if (busy) { busy = false; sync(); return; }
+      if (cur < prev) { want = cur; appFrame.contentWindow.postMessage({ t: 'back' }, location.origin); }
+    });
+  })();
+
+  // «افتكر الجهاز»: مفتاح الدخول التلقائي على الموبايل نفسه.
+  addEventListener('message', function (ev) {
+    if (!window.fromApp(ev)) return;
+    var d = ev.data || {};
+    if (d.t === 'dev-hello') { var t = ''; try { t = localStorage.getItem('rr_dev') || ''; } catch (e) {} ev.source.postMessage({ t: 'dev-state', token: t }, location.origin); }
+    if (d.t === 'dev-save' && d.token) { try { localStorage.setItem('rr_dev', String(d.token)); } catch (e) {} }
+    if (d.t === 'dev-forget') { try { localStorage.removeItem('rr_dev'); } catch (e) {} }
+  });
+
+  // فتح التطبيق
+  (function () {
+    var m = (location.hash || '').match(/(?:^|[#&])t=([^&]+)/);
+    var o = (location.hash || '').match(/(?:^|[#&])o=([^&]+)/);   // فتح طلب معين من إشعار
+    // التوكن بيعدّي للنظام مرة واحدة، وبيتشال من شريط العنوان فورًا
+    try { history.replaceState({ d: 0 }, '', location.pathname + location.search); } catch (e) {}
+    var splash = document.getElementById('splash'), gone = false;
+    function unsplash() { if (gone) return; gone = true; splash.style.opacity = 0; setTimeout(function () { splash.style.display = 'none'; }, 200); }
+    var saved = false; try { saved = !!localStorage.getItem('rr_t_c_boot'); } catch (e) {}
+    // فيه نسخة محفوظة: مفيش شاشة انتظار خالص
+    if (saved) { gone = true; splash.style.display = 'none'; }
+    addEventListener('message', function (ev) { if (window.fromApp(ev) && ev.data && ev.data.t === 'theme') unsplash(); });
+    appFrame.addEventListener('load', function () { setTimeout(unsplash, 600); });
+    var hp = []; if (m) hp.push('t=' + m[1]); if (o) hp.push('o=' + o[1]);
+    appFrame.src = 'app-test.html' + (hp.length ? '#' + hp.join('&') : '');
+    window.connectBridge();
+    if (!navigator.onLine && !saved) document.getElementById('off').style.display = 'flex';
+    addEventListener('online', function () { if (document.getElementById('off').style.display === 'flex') location.reload(); });
+    var cfg = ''; try { cfg = localStorage.getItem('rr_cfg') || ''; } catch (e) {}
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js' + (cfg ? '?cfg=' + encodeURIComponent(cfg) : '')).catch(function () {});
+  })();
+</script>
+<script>
+  // التنبيهات: إضافة التطبيق للشاشة الرئيسية وتفعيل الإشعارات. الإذن والتوكن بيتعملوا هنا (الصفحة الأساسية)،
+  // والتوكن بيتبعت للتطبيق اللي جوه عشان يتسجّل للمستخدم. إعدادات Firebase العامة بتيجي من التطبيق نفسه.
+  (function () {
+    var appWin = null, appOrigin = '', cfg = null, reg = null, install = null, installed = false, hidden = {}, showing = '';
+    var bar = document.getElementById('pbar'), text = document.getElementById('ptext'), yes = document.getElementById('pyes');
+    function can() { return 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window && !!window.firebase; }
+    var ua = navigator.userAgent;
+    var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var mobile = ios || /Android/.test(ua);
+    function standalone() { return navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+    function needInstall() { return mobile && !installed && !standalone(); }
+    function ok() { return can() && !!cfg; }
+    function send(m) { if (appWin) appWin.postMessage(m, appOrigin); }
+    function state() { return ok() ? Notification.permission : 'unsupported'; }
+    function tell(st) { send({ t: 'push-state', state: st || state(), needInstall: needInstall(), ios: ios }); }
+
+    function hide() { bar.style.display = 'none'; showing = ''; }
+    function show(kind, msg, btn) { showing = kind; text.textContent = msg; yes.textContent = btn || ''; yes.style.display = btn ? '' : 'none'; bar.style.display = 'flex'; }
+    function installHelp() {
+      if (ios) return 'ضيف التطبيق للشاشة الرئيسية عشان توصلك الإشعارات: من Safari دوس زر المشاركة، واختار «إضافة إلى الشاشة الرئيسية»، وبعدين افتحه من الأيقونة.';
+      return 'ضيف التطبيق للشاشة الرئيسية: دوس ⋮ في المتصفح واختار «إضافة إلى الشاشة الرئيسية».';
+    }
+    // تنبيه واحد في المرة: الآيفون لازم التثبيت الأول، وغير كده الإشعارات الأول وبعدين الشاشة الرئيسية
+    function refresh() {
+      if (!appWin) return;
+      var iosFirst = ios && needInstall();
+      if (!iosFirst && ok() && Notification.permission === 'default' && !hidden.push)
+        return show('push', 'الإشعارات مش مفعّلة على الموبايل ده. فعّلها عشان توصلك الطلبات والردود.', 'تفعيل');
+      if (needInstall() && !hidden.install)
+        return show('install', installHelp(), !ios && install ? 'إضافة' : '');
+      hide();
+    }
+    function swReg() {
+      if (reg) return Promise.resolve(reg);
+      try { localStorage.setItem('rr_cfg', JSON.stringify(cfg)); } catch (e) {}
+      return navigator.serviceWorker.register('sw.js?cfg=' + encodeURIComponent(JSON.stringify(cfg))).then(function (r) { reg = r; return r; });
+    }
+    function init() {
+      if (!firebase.apps.length) firebase.initializeApp(cfg);
+      return firebase.messaging();
+    }
+    function token(fresh) {
+      return swReg().then(function (r) { return navigator.serviceWorker.ready.then(function () { return init().getToken({ serviceWorkerRegistration: r }); }); })
+        .then(function (t) { if (t) send({ t: 'push-token', token: t, fresh: !!fresh, ua: ua.slice(0, 120) }); })
+        .catch(function (e) { console.warn('push', e); tell('error'); });
+    }
+    function doInstall() {
+      var p = install; if (!p) return;
+      install = null; hide();
+      p.prompt();
+      if (p.userChoice) p.userChoice.then(function (c) { if (c && c.outcome !== 'accepted') hidden.install = true; });
+    }
+    function ask() {
+      hide();
+      Notification.requestPermission().then(function (p) { tell(p); if (p === 'granted') token(true); else hidden.push = true; refresh(); });
+    }
+    yes.onclick = function () { if (showing === 'install') doInstall(); else ask(); };
+    document.getElementById('pno').onclick = function () { hidden[showing] = true; hide(); refresh(); };   // «بعدين»: لحد ما التطبيق يتفتح تاني
+    addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); install = e; if (showing === 'install' || !showing) refresh(); });
+    addEventListener('appinstalled', function () { installed = true; install = null; tell(); refresh(); });
+
+    var started = false;
+    function start() {
+      if (!appWin || !ok()) return;
+      tell(); refresh();
+      if (!started) {
+        started = true;
+        try { init().onMessage(function (p) {   // والتطبيق مفتوح قدامك
+          var n = p.notification || {};
+          swReg().then(function (r) { r.showNotification(n.title || 'AL REHAB', { body: n.body || '', icon: 'icon-192.png', dir: 'rtl', lang: 'ar' }); });
+        }); } catch (e) {}
+      }
+      if (Notification.permission === 'granted') token(false);
+    }
+    // Firebase بيتحمّل بعد ما التطبيق يفتح، علشان ميأخرش الفتح
+    function load(src, then) { var x = document.createElement('script'); x.src = src; x.onload = then; document.body.appendChild(x); }
+    if (window.firebase) setTimeout(start, 0);
+    else load('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js', function () {
+      load('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js', start); });
+    addEventListener('message', function (ev) {
+      if (!window.fromApp(ev)) return;
+      var d = ev.data || {};
+      if (d.t === 'rehab-ready') {
+        appWin = ev.source; appOrigin = ev.origin;
+        if (d.cfg && d.cfg.apiKey && d.cfg.appId) cfg = d.cfg;
+        tell(); refresh();
+        start();
+      }
+      // المستخدم داس «تفعيل» أو «إضافة» من جوه التطبيق: اعرض الشريط تاني (الضغطة لازم تكون هنا)
+      if (d.t === 'push-ask') { hidden = {}; tell(); refresh(); }
+      if (d.t === 'install-ask') { delete hidden.install; if (needInstall()) show('install', installHelp(), !ios && install ? 'إضافة' : ''); }
+    });
+  })();
+</script>
+</body>
+</html>
