@@ -1975,15 +1975,16 @@ function saveUserRole(email){
   };
   const DIRECT=/^api_(pushStatus|pushTest|v2View|v2Kit|v2|v2Fan|v2Open|v2Export|login|logout|devLogin|devRegister|devForget|devList|devRevoke)$/;
   const QUIET=/^api_push(Register|Unregister|SetKey|Config)$/;
+  const READS=/^api_(certPre|payReqPre|statement|items$|payments$|itemGet|getRequest|insGet|claimGet|audit)/;
   const hv=()=>{const h={};Object.keys(docs).forEach(id=>h[id]=docs[id].h);return h;};
   function put(up,gone){up.forEach(d=>{docs[d.id]=d;store(d.id,d);});gone.forEach(id=>{delete docs[id];try{localStorage.removeItem(PFX+id);}catch(e){}});val_={};head();}
   /* من السيرفر مباشرة */
   function remote(fn,args,opId){
-    return orig('api_v2',SID,fn,args,hv(),opId||'').then(x=>{window.V2T=x.T;if(x.up.length||x.gone.length){put(x.up,x.gone);later();}return x.d;});
+    return orig('api_v2',SID,fn,args,hv(),opId||'').then(x=>{window.V2T=x.T;if(x.ver&&!READS.test(fn)){known=x.ver;if(tver!==known)needKit=true;}if(x.up.length||x.gone.length){put(x.up,x.gone);later();}return x.d;});
   }
   /* ---------- تنفيذ فوري: العملية تتنفذ على الموبايل بنفس كود السيرفر، والسيرفر يراجعها ويأكدها في الخلفية ---------- */
   const TKEY='rr_v2_c_T',KKEY='rr_v2_c_K',QKEY='rr_v2_q';
-  let core=null,tabs=null,tver=0,meta_=null,busyQ=false,kitBusy=false,netWait=0,idMap={},needKit=false;
+  let core=null,tabs=null,tver=0,known=0,meta_=null,busyQ=false,kitBusy=false,netWait=0,idMap={},needKit=false;
   const enc=v=>JSON.stringify(v,function(k,x){const o=this[k];return o instanceof Date?{$d:o.getTime()}:x;});
   const dec=s=>JSON.parse(s,(k,v)=>v&&typeof v==='object'&&typeof v.$d==='number'?new Date(v.$d):v);
   const qAll=()=>{try{return JSON.parse(localStorage.getItem(QKEY)||'[]');}catch(e){return [];}};
@@ -1997,10 +1998,10 @@ function saveUserRole(email){
   function useKit(src,j,ver){try{if(src)core=(new Function(src+';return V2Kit;'))()(dep);if(j){tabs=j;tver=ver;}return !!(core&&tabs);}catch(e){console.warn('kit',e);core=null;return false;}}
   function loadKit(){
     if(kitBusy||!SID||!BOOT||!BOOT.user.isAdmin||mine().length)return;kitBusy=true;needKit=false;let k=null;try{k=JSON.parse(localStorage.getItem(KKEY)||'null');}catch(e){}
-    orig('api_v2Kit',SID,k?k.v:'',tabs?tver:0).then(r=>{if(mine().length){needKit=true;return;}
+    orig('api_v2Kit',SID,k?k.v:'',tabs?tver:0).then(r=>{if(mine().length||r.ver<known){needKit=true;return;}known=r.ver;
       if(r.src)try{localStorage.setItem(KKEY,JSON.stringify({v:r.kv,s:r.src}));}catch(e){}
-      if(useKit(r.src||(core?'':k.s),r.j,r.ver)&&r.j)try{localStorage.setItem(TKEY,JSON.stringify({j:r.j,v:r.ver}));}catch(e){}
-    }).catch(()=>{needKit=true;}).finally(()=>{kitBusy=false;});
+      if(useKit(r.src||(core?'':k.s),r.j,r.ver)&&(tver=r.ver)&&r.j)try{localStorage.setItem(TKEY,JSON.stringify({j:r.j,v:r.ver}));}catch(e){}
+    }).catch(()=>{needKit=true;}).finally(()=>{kitBusy=false;if(needKit)setTimeout(()=>{if(needKit&&!mine().length)loadKit();},1500);});
   }
   const REMOTE=/^api_(certPrint|certPreview|payReqPrint|payReqPreview|memoPrint|audit|save\w*|assignRole|renameUser|deleteUser|linkSupplier|setUserGroups|addGrant|revokeGrant|setProjectCompanies|adminData|opsStatus|restore)$/;
   function local(fn,args){
@@ -2012,7 +2013,7 @@ function saveUserRole(email){
     const gone=Object.keys(docs).filter(id=>!seen[id]);tabs=enc({t:L.t,meta:L.meta});put(up,gone);return r.data;
   }
   function write(fn,args,quiet){
-    if(BOOT.user.isAdmin&&core&&tabs&&!REMOTE.test(fn)){
+    if(BOOT.user.isAdmin&&core&&tabs&&(tver===known||mine().length)&&!REMOTE.test(fn)){
       let d;try{d=local(fn,args);}catch(e){return Promise.reject(e);}
       const q=qAll();q.push({u:lcUser(),id:'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),fn:fn,a:args,r:d===undefined?null:d,at:Date.now(),quiet:!!quiet});
       if(!qSet(q))return remote(fn,args);
@@ -2022,18 +2023,18 @@ function saveUserRole(email){
     return remote(fn,args);
   }
   const sub=v=>typeof v==='string'&&idMap[v]!==undefined?idMap[v]:v;
-  function learn(a,b){if(typeof a==='string'&&typeof b==='string'&&a!==b)idMap[a]=b;else if(a&&b&&typeof a==='object'&&typeof b==='object')Object.keys(a).forEach(k=>learn(a[k],b[k]));}
+  function learn(a,b){if(typeof a==='string'&&typeof b==='string'&&a!==b){idMap[a]=b;if(a.length>12&&tabs)tabs=tabs.split(a).join(b);}else if(a&&b&&typeof a==='object'&&typeof b==='object')Object.keys(a).forEach(k=>learn(a[k],b[k]));}
   /* الطابور: واحدة واحدة بالترتيب، ومحفوظ على الموبايل لو التطبيق اتقفل */
   function pump(){
     const e=mine()[0];if(!e||busyQ||!SID||Date.now()<netWait)return;busyQ=true;
     let to;const late=new Promise((_,rej)=>{to=setTimeout(()=>{const x=new Error('t');x.net=true;rej(x);},60000);});
     Promise.race([orig('api_v2',SID,e.fn,e.a.map(sub),hv(),e.id),late]).then(x=>{clearTimeout(to);window.V2T=x.T;learn(e.r,x.d);qSet(qAll().filter(z=>z.id!==e.id));
-      if(x.prev!==tver||e.fn!=='api_markRead'&&/Create$|msgSend|delete|Decide|Purchase|msgThread/.test(e.fn))needKit=true;tver=x.ver;
+      const same=x.prev===known;known=x.ver;if(same)tver=x.ver;else{tver=-1;needKit=true;}if(/Create$|msgSend|delete/.test(e.fn))needKit=true;
       if(!mine().length){put(x.up,x.gone);redraw();later();}
     },x=>{clearTimeout(to);const m=String(x&&x.message||x);
       if(m==='SESSION_EXPIRED'||x.net||/lock|timed? ?out|مهلة|Service|internal|unavailable|اتصال|التخزين مش متاح|نفس اللحظة/i.test(m)){netWait=Date.now()+8000;return;}
       qSet(qAll().filter(z=>z.id!==e.id));needKit=true;if(!e.quiet)ask('⚠ عملية ما اتسجلتش على السيرفر واترجعت: '+m,{ok:'تمام'});
-      if(!mine().length)return orig('api_v2View',SID,hv()).then(v=>{put(v.up,v.gone);tver=0;redraw();later();});
+      if(!mine().length)return orig('api_v2View',SID,hv()).then(v=>{put(v.up,v.gone);known=v.ver;tver=-1;redraw();later();});
     }).catch(()=>{}).finally(()=>{busyQ=false;state();if(mine().length)setTimeout(pump,Math.max(0,netWait-Date.now())+50);});
   }
   function state(){const n=mine().length;if(n)badge(Date.now()<netWait?'📴 مستني النت — '+n+' محفوظة على الموبايل':'⏳ بيتأكد…'+(n>1?' ('+n+')':''));else if(who)badge('✓ متزامن — تجريبي');}
@@ -2048,7 +2049,7 @@ function saveUserRole(email){
     const L=LOCAL[fn];
     if(L){if(ready){const r=L.apply(null,args);if(r)return r;if(fn!=='api_bootstrap')return remote(fn,args);}
       return new Promise(res=>waiters.push(res)).then(()=>call.apply(null,[fn,SID].concat(args)));}
-    return /^api_(certPre|payReqPre|statement|items|payments|itemGet|getRequest|insGet|claimGet|audit)/.test(fn)?remote(fn,args):write(fn,args);
+    return READS.test(fn)?remote(fn,args):write(fn,args);
   };
   swr=function(key,load,render,onErr,sheet){const now=()=>sheet?SHEET_N:NAV,at=now();load().then(d=>{if(at===now())render(d);}).catch(e=>{if(at===now()&&e.message!=='SESSION_EXPIRED')(onErr||fail)(e);});};
   sync=function(){return Promise.resolve([]);};
@@ -2066,7 +2067,7 @@ function saveUserRole(email){
     const was=ready;ready=!!V('boot');
     if(ready)waiters.splice(0).forEach(f=>f());
     if(ch&&was){head();redraw();}
-    state();const nv=whole('ver')||0;if(core&&nv&&nv!==tver&&!mine().length)loadKit();chat();
+    state();const nv=whole('ver')||0;if(nv>known){known=nv;if(core&&tver!==nv)needKit=true;}if(needKit&&!mine().length)loadKit();chat();
   }
   const load=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.12.2/'+src;s.onload=res;s.onerror=()=>rej(new Error('مفيش نت'));document.head.appendChild(s);});
   const sdk=()=>window.firebase&&firebase.firestore?Promise.resolve():load('firebase-app-compat.js').then(()=>load('firebase-auth-compat.js')).then(()=>load('firebase-firestore-compat.js'));
@@ -2082,9 +2083,9 @@ function saveUserRole(email){
     }).catch(e=>{if(g!==gen)return;badge(String(e&&e.message||e),1);retry=Date.now()+8000;}).finally(()=>{opening=false;});
   }
   readDisk();
-  try{const k=JSON.parse(localStorage.getItem(KKEY)||'null'),t=JSON.parse(localStorage.getItem(TKEY)||'null');if(k&&t&&t.v===(whole('ver')||0)&&!qAll().length)useKit(k.s,t.j,t.v);}catch(e){}
+  try{const k=JSON.parse(localStorage.getItem(KKEY)||'null'),t=JSON.parse(localStorage.getItem(TKEY)||'null');known=whole('ver')||0;if(k&&t&&t.v===known&&!qAll().length)useKit(k.s,t.j,t.v);}catch(e){}
   hold=qAll().length>0;setInterval(()=>{if(who&&SID){pump();state();}},3000);addEventListener('online',()=>{netWait=0;pump();});
-  let healed=false;setInterval(()=>{if(!healed&&SID&&who&&ready){healed=true;orig('api_v2Fan',SID).catch(()=>{}).then(()=>{if(!core||tver!==(whole('ver')||0))loadKit();pump();});}},2000);
+  let healed=false;setInterval(()=>{if(!healed&&SID&&who&&ready){healed=true;orig('api_v2Fan',SID).catch(()=>{}).then(()=>{if(!core||tver!==known||needKit)loadKit();pump();});}},2000);
   setInterval(()=>{if(ON_LOGIN&&who){stop();return;}if(!who&&!opening&&Date.now()>retry&&(SID||saved()))open();},300);
   /* خروج: امسح النسخة */
   const lc0=lcClear;lcClear=function(){lc0();if(who||ready)stop();};
