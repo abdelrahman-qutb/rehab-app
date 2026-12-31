@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>window.V2VER="52d25ce52a";window.V2FILE="app.html";</script>
+<script>window.V2VER="14d4d4ef2a";window.V2FILE="app.html";</script>
 <script>
 // بديل google.script.run: الطلبات بتروح لصفحة التطبيق وهي بتعدّيها لجوجل
 (function(){
@@ -2154,7 +2154,7 @@ function saveUserRole(email){
         cell(3,18,46,'شركة الرحاب للتطوير العقاري',{c:'bo',f:30,co:'#1F497D'},8)+cell(3,66,46,'مستخلص أعمال',{c:'bo',f:30,co:'#1F497D'},8)+
         cell(3,118,36,'المشروع:',{c:'a bo',f:26.5,bg:Y})+cell(4,118,36,e(p.project),{c:'bo',f:28.6,bg:Y},4)+cell(3,154,29,'من تاريخ:',{c:'a bo',f:24})+cell(4,154,29,e(p.from),{c:'bo',f:24},4)+
         cell(3,183,29,'إلى تاريخ:',{c:'a bo',f:24})+cell(4,183,29,e(p.to),{c:'bo',f:24},4)+cell(3,212,36,'اسم المورد / المقاول',{c:'a bo',f:26.5,bg:Y})+cell(4,212,36,e(p.supplier),{c:'a bo',f:fit(p.supplier,320,24),bg:Y},4)+
-        [['اسم المشروع:',p.pname],['المقاول الرئيسي:',p.contractor],['تاريخ الإصدار:',today()]].map((x,i)=>cell(9,125+i*29,29,x[0],{c:'a bo',f:21,al:'r'})+cell(10,125+i*29,29,e(x[1]),{c:'a',f:fit(x[1],146,21),co:i<2?'#008000':'#000'})).join('')+
+        [['اسم المشروع:',p.pname],p.project==='REHAB'?['الغرض:','مستلزمات الشركة']:['المقاول الرئيسي:',p.contractor],['تاريخ الإصدار:',today()]].map((x,i)=>cell(9,125+i*29,29,x[0],{c:'a bo',f:21,al:'r'})+cell(10,125+i*29,29,e(x[1]),{c:'a',f:fit(x[1],146,21),co:i<2?'#008000':'#000'})).join('')+
         cell(5,256,25,'الكمية',{c:'a bo',f:16.6,bg:H,co:'#fff'},3)+['م','التاريخ','نوع البند','البيان / الوصف','النسبة','السابقة','الحالية','الإجمالي','الوحدة','سعر الوحدة','القيمة','نوع المستخلص','رقم المستخلص','الحالة'].map((t,i)=>hd(i,t)).join('');
       const RH=30.5,body=rows.map((x,i)=>P0.blk(RH,(x?[i+1,x.date,x.type,x.desc,Math.round(num(x.ratio)*100)+'%',n2(x.prev,2),n2(x.cur,2),n2(x.total,2),x.unit,n2(x.price,2),n2(x.value,0),x.ctype,x.cno,x.status]:[i+1].concat(Array(13).fill(''))).map((t,k)=>{return cell(k,0,RH,e(t),{c:'q'+(k===3||k===2?' wr':''),f:k?21:15.5,b:G});}).join(''))).join('');
       const S=[[0,'المقاول / المورد'],[2,'مهندس الموقع'],[4,'المهندس الاستشاري'],[10,'مهندس المالك'],[13,'الحسابات']].map(x=>{const a=x[0]===0?[24,145]:x[0]===2?at(3):x[0]===4?[883,200]:x[0]===10?at(10,2):at(13),al=x[0]===10?'':'r';return B(a[0],144,a[1],23,x[1],{c:'a bo',f:16.6,al:al})+B(a[0],167,a[1],22,'التوقيع: ..........................',{c:'a',f:15,al:al});}).join('');
@@ -2437,13 +2437,13 @@ window.v2Weeks=weeks;window.v2Week=()=>{const now=new Date(today()+'T12:00:00Z')
   const strip=a=>`<div class="strip">${a.map(x=>`<div><span>${x[0]}</span><b class="${num(x[1])<0?'neg':''}">${fmt(x[1])}</b></div>`).join('')}</div>`;
   const row=(click,a,b,amt,extra)=>`<div class="li" onclick='${click}'><div class="b"><div class="t1">${esc(a)}</div><div class="t2">${esc(b)}</div>${extra||''}</div>${amt?`<div class="amt">${amt}</div>`:''}</div>`;
   const itRow=x=>row(`itemForm(${x.row})`,x.desc,[x.supplier,x.date,x.cno,SC?'':x.pname].filter(Boolean).join(' · '),`${fmt(x.value)}${x.status?pill(x.status):''}`);
-  const payRow=x=>row(`supSheet(${J(x.supplier)})`,'دفعة: '+x.supplier,[x.date,x.notes,SC?'':pname(x.project)].filter(Boolean).join(' · '),`<span class="neg">-${fmt(x.amount)}</span>`);
+  const payRow=x=>row(`paySheet(${x.row})`,'دفعة: '+x.supplier,[x.date,x.notes,SC?'':pname(x.project)].filter(Boolean).join(' · '),`<span class="neg">-${fmt(x.amount)}</span>`);
   function sups(){const S=(V('sups')||{}).rows;if(!S)return null;if(!SC)return S;const it=itemsS(),py=paysS();return S.map(x=>{const d=sum(it.filter(i=>i.supplier===x.name),i=>i.value),p=sum(py.filter(i=>i.supplier===x.name),i=>i.amount);return Object.assign({},x,{due:d,paid:p,rem:d-p});}).filter(x=>x.due||x.paid);}
   const supRow=x=>row(`supSheet(${J(x.name)})`,x.name,(x.activity?x.activity+' · ':'')+'صُرف '+fmt(x.paid)+' من '+fmt(x.due),`<span class="${x.rem<0?'neg':''}">${fmt(x.rem)}</span>`,`<div class="bar"><i style="width:${x.due>0?Math.min(100,Math.max(0,x.paid/x.due*100)):x.paid?100:0}%"></i></div>`);
   const totals=()=>{const h=V('home')||{};if(!SC)return h.kpi?[h.kpi.works,h.kpi.paid,h.kpi.rem]:null;const p=(h.projects||[]).filter(x=>x.code===SC)[0];return p?[p.works,p.paid,p.rem]:null;};
 
   /* صلاحيات المستخدم بالكلام، على الرئيسية */
-  const PN=[['بتعمل',{'request.create':'تقدم طلب موقع','request.edit_own':'تعدّل طلبك','claim.create':'تعمل مستخلص','inspection.create':'تطلب استلام أعمال','item.create':'تضيف بنود','item.edit':'تعدّل البنود','payment.create':'تسجل أمر صرف','payreq.print':'تطبع أمر صرف','certificate.print':'تطبع مستخلص','transfer.create':'تطلب تحويل مواد','transfer.print':'تطبع مذكرة تحويل','supplier.create':'تضيف مورد','supplier.manage':'تعدّل بيانات مورد','request.purchase':'تتابع الشراء والتوريد','contract.manage':'تعدّل عقد فاليو','item.delete':'تحذف بند','request.delete':'تحذف طلب','transfer.delete':'تحذف طلب تحويل'}],
+  const PN=[['بتعمل',{'request.create':'تقدم طلب موقع','request.edit_own':'تعدّل طلبك','claim.create':'تعمل مستخلص','inspection.create':'تطلب استلام أعمال','item.create':'تضيف بنود','item.edit':'تعدّل البنود','payment.create':'تسجل أمر صرف','payreq.print':'تطبع أمر صرف','certificate.print':'تطبع مستخلص','transfer.create':'تطلب تحويل مواد','transfer.print':'تطبع مذكرة تحويل','supplier.create':'تضيف مورد','supplier.manage':'تعدّل بيانات مورد','request.purchase':'تتابع الشراء والتوريد','contract.manage':'تعدّل عقد فاليو','item.delete':'تحذف بند','payment.delete':'تحذف أمر صرف','request.delete':'تحذف طلب','transfer.delete':'تحذف طلب تحويل'}],
     ['بتعتمد',{'request.approve_sub':'طلبات شركتك','request.approve_gc':'طلبات الموقع (الخليفة)','request.reply':'طلبات الموقع (الرحاب)','claim.gc':'مستخلصات المقاولين (الخليفة)','claim.owner':'مستخلصات المقاولين (الرحاب)','inspection.gc':'استلام الأعمال (الخليفة)','inspection.owner':'استلام الأعمال (الرحاب)','transfer.approve':'تحويل المواد'}],
     ['بتشوف',{'request.view':'كل الطلبات','request.view_own':'طلباتك','cert.view_own':'مستخلصاتك ودفعاتك','item.view':'البنود','payment.view':'أوامر الصرف','inspection.view':'طلبات الاستلام','transfer.view':'التحويلات','supplier.view':'الموردين','report.view':'التقارير','alerts.view':'التنبيهات','contract.view':'عقد فاليو','audit.view':'سجل التدقيق'}]];
   function permList(){if(BOOT.user.isAdmin)return '';const g=PN.map(z=>[z[0],Object.keys(z[1]).filter(k=>P(k)).map(k=>z[1][k])]).filter(z=>z[1].length);
@@ -2483,10 +2483,28 @@ window.v2Weeks=weeks;window.v2Week=()=>{const now=new Date(today()+'T12:00:00Z')
     const d=()=>{$('s_r').classList.toggle('on',SR);const q=v2Norm(SQ),l=(sups()||[]).filter(x=>(!q||v2Norm(x.name+' '+x.activity).indexOf(q)>=0)&&(!SR||x.rem>0)).sort((a,b)=>b.rem-a.rem);$('supList').innerHTML=l.map(supRow).join('')||'<div class="center muted">مفيش موردين.</div>';};
     $('s_q').oninput=e=>{SQ=e.target.value;d();};$('s_r').onclick=()=>{SR=!SR;d();};d();};
   window.supSheet=function(n){const x=(sups()||[]).filter(s=>s.name===n)[0]||((V('sups')||{}).rows||[]).filter(s=>s.name===n)[0]||{name:n,due:0,paid:0,rem:0};
-    const it=itemsS().filter(i=>i.supplier===n),py=paysS().filter(i=>i.supplier===n),m=it.slice(0,20).map(i=>[i.date,itRow(i)]).concat(py.slice(0,20).map(i=>[i.date,row('void 0','دفعة',[i.date,i.notes,i.ttype].filter(Boolean).join(' · '),`<span class="neg">-${fmt(i.amount)}</span>`)])).sort((a,b)=>a[0]<b[0]?1:a[0]>b[0]?-1:0).slice(0,15);
+    const it=itemsS().filter(i=>i.supplier===n),py=paysS().filter(i=>i.supplier===n),m=it.slice(0,20).map(i=>[i.date,itRow(i)]).concat(py.slice(0,20).map(i=>[i.date,row(`paySheet(${i.row})`,'دفعة',[i.date,i.notes,i.ttype].filter(Boolean).join(' · '),`<span class="neg">-${fmt(i.amount)}</span>`)])).sort((a,b)=>a[0]<b[0]?1:a[0]>b[0]?-1:0).slice(0,15);
     const N=J(n),A=[];if(P('item.create'))A.push(`<button class="btn" onclick='v2Add("item",${N})'>بند جديد</button>`);if(P('payment.create'))A.push(`<button class="btn sec" onclick='v2Add("pay",${N})'>أمر صرف</button>`);if(has('cert'))A.push(`<button class="btn sec" onclick='v2Cert(${N})'>مستخلص</button>`);if(has('statement'))A.push(`<button class="btn sec" onclick='closeSheet();go("statement",${N})'>كشف حساب</button>`);
     openSheet(n,`<div class="muted" style="margin-bottom:10px">${esc([x.activity,sname()].filter(Boolean).join(' · '))}${x.row&&P('supplier.manage')?` · <a href="#" onclick="SUPS=v2V('sups');supForm(${x.row});return false">تعديل البيانات</a>`:''}</div>${strip([['الأعمال',x.due],['المنصرف',x.paid],['المتبقي',x.rem]])}${m.map(z=>z[1]).join('')||'<div class="center muted">مفيش حركة.</div>'}<div class="acts">${A.join('')}</div>`,'sup:'+n,()=>supSheet(n));};
   window.v2Cert=function(n){closeSheet();go('cert');needMeta().then(()=>setTimeout(()=>{const l=itemsS().filter(x=>x.supplier===n&&x.date)[0];if(!$('c_s'))return;$('c_s').value=n;if(l){if(!$('c_p').value)$('c_p').value=l.project;if(l.date<$('c_f').value)$('c_f').value=l.date;}if($('c_p').value)certPrev();},60));};
+
+  // ---------- أمر الصرف: تفاصيله وحذفه ----------
+  window.paySheet=function(r){const x=((V('pays')||{}).rows||[]).filter(p=>p.row===r)[0];if(!x)return toast('أمر الصرف مش موجود أو اتحذف','bad');
+    openSheet('أمر صرف — '+x.supplier,`${strip([['المبلغ',x.amount]])}<div class="kv">${[['المشروع',pname(x.project)||'—'],['التاريخ',x.date||'—'],['نوع التحويل',x.ttype||'—'],['ملاحظات',x.notes||'—']].map(z=>`<div>${z[0]}</div><div>${esc(z[1])}</div>`).join('')}</div>
+      <div class="acts">${P('supplier.view')?`<button class="btn sec" onclick='supSheet(${J(x.supplier)})'>حساب المورد</button>`:''}${P('payment.delete')?`<button class="btn danger" id="payDel">🗑 حذف</button>`:''}</div>`,'pay:'+r);
+    if($('payDel'))$('payDel').onclick=e=>delThing('api_deletePayment',r,'أمر الصرف: '+fmt(x.amount)+' — '+x.supplier,e.currentTarget,{supplier:x.supplier,amount:x.amount});};
+  /* السبب اختياري: لو فاضي بيتسجل «بدون سبب» */
+  delThing=function(fn,id,label,btn,seen){ask('حذف '+label+'؟\nهيروح سلة المهملات، ومدير النظام يقدر يرجّعه.\nالسبب (اختياري):',{input:true,optional:true,ok:'🗑 حذف',danger:true}).then(why=>{if(why===null)return;busy(btn,true);
+    call.apply(null,[fn,SID,id,why||'بدون سبب'].concat(seen?[seen]:[])).then(()=>{toast('اتنقل لسلة المهملات','ok');closeSheet();go(ROUTE.v,ROUTE.arg,true);}).catch(e=>{toast(e.message,'bad');busy(btn,false);});});};
+
+  // ---------- سلة المهملات ----------
+  TITLES.trash='سلة المهملات';let TK='';
+  const TN={item:'البنود',payment:'أوامر الصرف',request:'طلبات الموقع',transfer_request:'التحويلات',user:'المستخدمين'},T1={item:'بند',payment:'أمر صرف',request:'طلب موقع',transfer_request:'تحويل',user:'مستخدم'};
+  VIEWS.trash=function(){if(!BOOT.user.isAdmin)return go('home');const all=V('trash')||[],on=all.filter(x=>!x.restored),l=on.filter(x=>!TK||x.entity===TK),back=all.filter(x=>x.restored&&(!TK||x.entity===TK)).slice(0,20);
+    const nm=e=>(((V('admin')||{}).users||[]).filter(y=>y.email===e)[0]||{}).name||e;const card=x=>`<div class="li" style="cursor:default"><div class="b" style="overflow-wrap:anywhere;min-width:0"><div class="t1">${esc(x.title)}</div><div class="t2">${esc([T1[x.entity]||x.entity,x.restored?'رجّعه '+nm(x.restoredBy)+' '+x.restoredAt:'حذفه '+nm(x.by)+' '+x.ts,x.reason].filter(Boolean).join(' · '))}</div></div>${x.restored?'':`<button class="btn sm sec" onclick='trashBack(${J(x.id)},this)'>↩ استرجاع</button>`}</div>`;
+    $('view').innerHTML=`<div class="chips">${['',...Object.keys(TN)].filter(k=>!k||on.some(x=>x.entity===k)).map(k=>`<button class="chip ${k===TK?'on':''}" data-k="${k}">${k?TN[k]:'الكل'} (${on.filter(x=>!k||x.entity===k).length})</button>`).join('')}</div>${l.map(card).join('')||'<div class="center muted">السلة فاضية.</div>'}${back.length?`<details class="more" style="margin-top:16px"><summary>اللي اترجع (${back.length})</summary>${back.map(card).join('')}</details>`:''}`;
+    $('view').querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{TK=b.dataset.k;VIEWS.trash();});};
+  window.trashBack=(id,b)=>ask('ترجّعه زي ما كان؟',{ok:'↩ استرجاع'}).then(y=>{if(!y)return;busy(b,true);call('api_restore',SID,id).then(()=>{toast('اترجع','ok');if(ROUTE.v==='trash')VIEWS.trash();}).catch(e=>{toast(e.message,'bad');busy(b,false);});});
 
   // ---------- البنود ----------
   let IQ='',IST='',IN=40,IX={type:'',supplier:'',from:'',to:''},IOPEN=false;
@@ -2563,7 +2581,7 @@ window.v2Weeks=weeks;window.v2Week=()=>{const now=new Date(today()+'T12:00:00Z')
   // ---------- القايمة ----------
   VIEWS.menu=function(){
     const nav=navItems(),W=['messages','statement','transfers','reports','alerts','valio','export','mycerts'].map(k=>nav.filter(x=>x[0]===k)[0]).filter(Boolean),r=(k,t,n)=>has(k)?`<a onclick="go('${k}')">${ic(k)}<b>${t}</b><span class="muted">${n==null?'':n} ‹</span></a>`:'';
-    const ad=V('admin'),D=r('suppliers','الموردين والمقاولين',((V('sups')||{}).rows||[]).length)+r('admin','المستخدمين والصلاحيات',ad&&ad.users?ad.users.length:'')+r('audit','سجل التدقيق');
+    const ad=V('admin'),D=r('suppliers','الموردين والمقاولين',((V('sups')||{}).rows||[]).length)+r('admin','المستخدمين والصلاحيات',ad&&ad.users?ad.users.length:'')+(BOOT.user.isAdmin?`<a onclick="go('trash')">🗑<b>سلة المهملات</b><span class="muted">${(V('trash')||[]).filter(x=>!x.restored).length} ‹</span></a>`:'')+r('audit','سجل التدقيق');
     $('view').innerHTML=`<div class="menu"><div class="prof"><span class="ava" style="display:grid;place-items:center">${initial()}</span><div><b style="font-size:17px">${esc(BOOT.user.name||'')}</b><div class="muted">${esc(BOOT.user.company||'')}</div><div class="muted ltr" style="text-align:right">${esc(BOOT.user.email)}</div></div></div>
       ${W.length?`<div class="sec-t">شاشات الشغل</div><div class="rows" style="padding:8px"><div class="quick">${W.map(x=>`<a onclick="go('${x[0]}')"><span class="ic">${ic(x[0])}</span>${x[1]}</a>`).join('')}</div></div>`:''}${D?`<div class="sec-t">البيانات</div><div class="rows">${D}</div>`:''}
       <div class="sec-t">المظهر</div>${themeChips()}<button class="btn sec block" style="margin-top:20px" onclick="logout()">${ic('logout')} خروج</button></div>`;};
@@ -2616,7 +2634,7 @@ body.asmode .app{padding-top:44px}body.asmode .top{top:44px!important}body.asmod
   let UQ='',OPENM='';
   const ra0=renderAdmin;renderAdmin=function(){
     if(ATAB!=='users'&&ATAB!=='who'){ra0();}
-    const T=[['users','المستخدمين'],['who','مين يقدر يعمل إيه'],['comp','الشركات والمقاولين'],['pk','الأجهزة'],['trash','المحذوفات'],['adv','متقدم']],tabs=`<div class="chips">${T.map(t=>`<button class="chip ${ATAB===t[0]?'on':''}" onclick="ATAB='${t[0]}';renderAdmin()">${t[1]}</button>`).join('')}</div>`;
+    const T=[['users','المستخدمين'],['who','مين يقدر يعمل إيه'],['comp','الشركات والمقاولين'],['pk','الأجهزة'],['adv','متقدم']],tabs=`<div class="chips">${T.map(t=>`<button class="chip ${ATAB===t[0]?'on':''}" onclick="ATAB='${t[0]}';renderAdmin()">${t[1]}</button>`).join('')}</div>`;
     if(ATAB==='users'){
       $('view').innerHTML=tabs+`<div class="row" style="flex-wrap:nowrap;gap:8px"><div class="f" style="flex:1"><input id="uq" placeholder="ابحث بالاسم أو الإيميل" value="${esc(UQ)}"></div><button class="btn" onclick="userForm()">${ic('plus')} مستخدم</button></div><div id="ul"></div>`;
       const d=()=>{const q=v2Norm(UQ);$('ul').innerHTML=AD.companies.map(c=>{const l=AD.users.filter(u=>u.company_id===c.company_id&&(!q||v2Norm(u.name+' '+u.email).indexOf(q)>=0));return l.length?`<div class="ug"><b>${esc(c.name)}</b><span>${l.length}</span></div>`+l.map(u=>{const r=roleOf(u.email),p=userPerms(u.email),ad=yes(u.is_admin),on=yes(u.active);
