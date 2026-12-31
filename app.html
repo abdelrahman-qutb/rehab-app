@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>window.V2VER="8f2e187b8c";window.V2FILE="app.html";</script>
+<script>window.V2VER="52d25ce52a";window.V2FILE="app.html";</script>
 <script>
 // بديل google.script.run: الطلبات بتروح لصفحة التطبيق وهي بتعدّيها لجوجل
 (function(){
@@ -847,7 +847,7 @@ function flowCard(r){
   if(f.sub) h+=step(st==='gc'||st==='owner',st==='sub','مقاول الباطن (صاحب الطلب)'+(r.company?' — '+esc(r.company):''),r.subName||r.by,f.subAt);
   if(f.sub) h+=step(!!f.gcBy,st==='gc','الخليفة (إشراف واعتماد)',r.gcName||f.gcBy,f.gcAt);
   h+=step(ownerDone,st==='owner'&&!ownerDone&&r.status!=='مرفوض','الرحاب (المالك — الرد النهائي)',ownerDone||r.status==='مرفوض'?rep.name||'':'',rep.ts,r.status==='مرفوض'?'<div class="muted" style="color:var(--bad)">اترفض</div>':'');
-  h+=step(r.pur==='اتورد للموقع',st==='owner'&&ownerDone&&r.pur!=='اتورد للموقع','المشتريات والتوريد',r.purName||f.purBy,f.purAt,r.pur?`<div>${pill(r.pur)}${f.purNote?' — '+esc(f.purNote):''}</div>`:'');
+  h+=step(r.pur==='اتورد للموقع',st==='owner'&&ownerDone&&r.pur!=='اتورد للموقع','المشتريات والتوريد',r.purName||f.purBy,f.purAt,r.pur?`<div>${pill(r.pur)}${f.purNote?' — '+esc(f.purNote):''}</div>`:window.purLine?purLine(r):'');
   const ret=st==='returned'?`<div class="warnmsg">↩ رجع للتعديل من ${esc(r.retName||f.retBy)}: ${esc(f.retReason)}<br>عدّل الطلب وهيرجع للاعتماد من الأول.</div>`:'';
   const act=(r.canSub||r.canGc)?`<div class="card" style="border:2px solid var(--amber,#E8A33D)"><h3>${r.canSub?'اعتماد مقاول الباطن':'اعتماد الخليفة'}</h3>
     ${F('ملاحظة / سبب الرجوع',`<textarea id="fl_r" maxlength="500" placeholder="مطلوبة لو هترجّعه للتعديل"></textarea>`)}<div id="fl_msg"></div>
@@ -1675,7 +1675,7 @@ function outDraw(){
   box.innerHTML=a.map(e=>{
     const bad=e.state==='failed'||e.state==='check';
     const head=e.state==='failed'?'⚠ ما اتسجلش':e.state==='check'?'⚠ راجع القايمة':e.state==='sending'?'⏫ بيترفع…':'⏳ مستني النت';
-    const note=bad?esc(e.err):(e.fn==='api_createRequest'?'لسه ما وصلش للي بعدك.':'لسه ما اتسجلتش في الشيت.');
+    const note=bad?esc(e.err):(e.fn==='api_createRequest'?'لسه ما وصلش للي بعدك.':'لسه ما اتسجلتش على السيرفر.');
     const btns=e.state==='failed'?`<button class="btn sm" onclick='outEdit(${J(e.id)})'>عدّل وابعت تاني</button>`:e.state==='wait'?'<button class="btn sm" onclick="outFlush()">حاول دلوقتي</button>':'';
     return `<div class="card outrow" style="margin-bottom:8px;border-inline-start:4px solid ${bad?'#C0392B':'#C9A227'}"><b>${head}</b> — ${esc(e.title)}<div class="muted">${note}</div>${bad||btns?`<div class="row" style="margin-top:8px">${btns}${e.state!=='sending'?`<button class="btn sm sec" onclick='outRemove(${J(e.id)})'>امسح</button>`:''}</div>`:''}</div>`;
   }).join('');
@@ -2124,7 +2124,7 @@ function saveUserRole(email){
   readDisk();
   try{const k=JSON.parse(localStorage.getItem(KKEY)||'null'),t=JSON.parse(localStorage.getItem(TKEY)||'null');known=whole('ver')||0;if(k&&t&&t.v===known&&!qAll().length)useKit(k.s,t.j,t.v);}catch(e){}
   hold=qAll().length>0;setInterval(()=>{if(who&&SID){pump();state();}},3000);addEventListener('online',()=>{netWait=0;pump();});
-  let healed=false;setInterval(()=>{if(!healed&&SID&&who&&ready){healed=true;orig('api_v2Fan',SID).catch(()=>{}).then(()=>{if(!core||tver!==known||needKit)loadKit();pump();});}},2000);
+  let healed=false;setInterval(()=>{if(!healed&&SID&&who&&ready){healed=true;orig('api_v2Fan',SID).catch(()=>{}).then(()=>{loadKit();pump();});}},2000);
   setInterval(()=>{if(ON_LOGIN&&who){stop();return;}if(!who&&!opening&&Date.now()>retry&&(SID||saved()))open();},300);
   /* خروج: امسح النسخة */
   const lc0=lcClear;lcClear=function(){lc0();if(who||ready)stop();};
@@ -2346,7 +2346,7 @@ window.v2Weeks=weeks;window.v2Week=()=>{const now=new Date(today()+'T12:00:00Z')
   function pend(){
     const o=[],D=V('D.req')||{},ad=BOOT.user.isAdmin,add=(g,e,id,click,t,s,v,days,hot)=>o.push({g:g,e:e,id:String(id),click:click,t:t,s:s,v:v,days:days,hot:!!hot||days>=2});
     reqsS().forEach(r=>{const d=D[r.id]||{},late=/^\d{4}-/.test(r.needBy||'')&&r.needBy<=today(),s=r.project+' · '+fmt(r.qty)+' '+r.unit+(r.needBy?' · مطلوب '+r.needBy:''),t='طلب '+r.no+' — '+r.type,c=`openRequest(${J(r.id)})`;
-      if(isMine(r))add('site','request',r.id,c,t,s,'راجع ورد',old(r.date),late);
+      if(isMine(r))add('site','request',r.id,c,t,s+(purT(r)?purT(r).some(x=>x.seen)?' · 🛒 المشتريات فتحته':' · 🛒 وصل للمشتريات':''),'راجع ورد',old(r.date),late);
       else if(!ad&&RF_TEST.ret(r)&&d.canEdit)add('site','request',r.id,c,t+' رجعلك',s,'عدّله',old(r.date),late);
       else if(!ad&&P('request.purchase')&&RF_TEST.buy(r))add('site','request',r.id,c,t,s+(r.pur?' · '+r.pur:''),'المشتريات',old(r.date),late);});
     clmS().filter(r=>r.waitingMe).forEach(r=>add('site','claim',r.id,`openClaim(${J(r.id)})`,'مستخلص '+r.no+' — '+r.supplier,r.projectName+' · '+r.count+' بند',/notes/.test(r.stage)?'صلّح الملاحظات':'راجع واعتمد',old(r.ts)));
@@ -2510,6 +2510,14 @@ window.v2Weeks=weeks;window.v2Week=()=>{const now=new Date(today()+'T12:00:00Z')
   /* السجل بييجي من السيرفر: ميترسمش لو المستخدم خرج من شاشته */
   const au0=VIEWS.audit;VIEWS.audit=function(){const c0=call,mine=ROUTE;$('view').innerHTML='<div class="center muted">بيحمّل السجل…</div>';
     call=function(){return new Promise((ok,no)=>c0.apply(null,arguments).then(r=>{if(ROUTE===mine)ok(r);},e=>{if(ROUTE===mine)no(e);}));};try{au0();}finally{call=c0;}};
+
+  // ---------- الطلب عند المشتريات ----------
+  const purT=r=>r.stage==='owner'&&!r.pur&&r.status!=='مرفوض'&&r.purTo&&r.purTo.length&&!(P('request.purchase')&&!BOOT.user.isAdmin)?r.purTo:null;
+  const rp0=reqPill;reqPill=function(r){const t=purT(r);return rp0(r)+(t?` <span class="pill ${t.some(x=>x.seen)?'p-blue':'p-gray'}">🛒 ${t.some(x=>x.seen)?'المشتريات فتحته':'وصل للمشتريات'}</span>`:'');};
+  window.purLine=r=>{const t=purT(r);return t?t.map(x=>`<div class="muted">${esc(x.name)} — ${x.seen?'فتحه '+esc(dayN(x.seen))+' '+hm(x.seen):'وصله، ولسه مافتحوش'}</div>`).join(''):'';};
+  /* اللي يفتح الموضوع نفسه، إشعاراته تتعلّم مقرية */
+  const seen=(e,id)=>{const n=V('notes');if(Array.isArray(n)&&n.some(x=>!x.read&&x.entity===e&&x.entityId===String(id)))call('api_noteSeen',SID,e,String(id)).then(k=>{BOOT.unread=k;setBell(k);}).catch(()=>{});};
+  const oR=openRequest,oC=openClaim,oI=openIns;openRequest=function(id){oR(id);seen('request',id);};openClaim=function(id){oC(id);seen('claim',id);};openIns=function(id){oI(id);seen('inspection',id);};
 
   // ---------- الإشعارات ----------
   const TM=s=>Date.parse(String(s).replace(' ','T')),dayN=s=>{const n=old(s);return n<=0?'النهارده':n===1?'امبارح':n<7?new Date(String(s).slice(0,10)+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long'}):String(s).slice(0,10);};
