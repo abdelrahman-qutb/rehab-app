@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>window.V2VER="d446f7bdca";window.V2FILE="app.html";</script>
+<script>window.V2VER="8f2e187b8c";window.V2FILE="app.html";</script>
 <script>
 // بديل google.script.run: الطلبات بتروح لصفحة التطبيق وهي بتعدّيها لجوجل
 (function(){
@@ -1170,15 +1170,15 @@ function openIns(id){
     let fl='';
     if(r.viaGc) fl+=step(['owner','owner_notes','done'].indexOf(st)>=0,st==='gc'||st==='gc_notes','استلام الخليفة');
     fl+=step(st==='done',st==='owner'||st==='owner_notes','الاستلام النهائي (الرحاب)');
-    const act=(r.canGc||r.canOwner)?`<div class="card" style="border:2px solid var(--amber,#E8A33D)"><h3>${r.canGc?'رد الخليفة':'رد الرحاب — الاستلام النهائي'}</h3>
-      ${F('الملاحظات',`<textarea id="in_n" maxlength="1000" placeholder="مطلوبة لو فيه ملاحظات"></textarea>`)}<div id="in_m"></div>
-      <div class="row" style="margin-top:10px"><button class="btn" onclick='insDecide(${J(r.id)},true,this)'>✓ تم الاستلام</button><button class="btn sec" onclick='insDecide(${J(r.id)},false,this)'>✎ فيه ملاحظات</button></div></div>`:'';
+    const act=(r.canGc||r.canOwner||r.canAccept)?`<div class="card" style="border:2px solid var(--amber,#E8A33D)"><h3>${r.canGc?'رد الخليفة':'رد الرحاب — الاستلام النهائي'}</h3>
+      ${F('الملاحظات',`<textarea id="in_n" maxlength="1000" placeholder="مطلوبة لو فيه ملاحظات"></textarea>`)}<div style="margin-top:10px">${F('تاريخ الاستلام',`<input type="date" id="in_dt" value="${today()}" max="${today()}" min="${esc(r.ts.slice(0,10))}">`)}</div><div id="in_m"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" onclick='insDecide(${J(r.id)},true,this)'>✓ تم الاستلام</button>${r.canAccept?'':`<button class="btn sec" onclick='insDecide(${J(r.id)},false,this)'>✎ فيه ملاحظات</button>`}</div></div>`:'';
     const res=r.canResubmit?`<div class="card" style="border:2px solid var(--amber,#E8A33D)"><h3>إعادة الطلب بعد إصلاح الملاحظات</h3>
       ${F('اللي اتعمل',`<textarea id="in_n" maxlength="1000"></textarea>`)}<div id="in_m"></div>
       <button class="btn" style="margin-top:10px" onclick='insResubmit(${J(r.id)},this)'>↻ إعادة طلب الاستلام</button></div>`:'';
     $('shB').innerHTML=`<div class="card"><div class="row between" style="margin-bottom:10px"><b style="font-size:17px;color:var(--head)">${esc(r.work)}</b>${insPill(r)}</div>
       <div class="kv"><div>المشروع</div><div>${esc(r.projectName)}</div><div>المكان</div><div>${esc(r.location)}</div>
-      <div>ميعاد المعاينة</div><div>${esc(r.visitDate)||'—'}</div><div>مقدم الطلب</div><div><span class="ltr">${esc(r.createdBy)}</span>${r.company?' — '+esc(r.company):''}</div>
+      <div>ميعاد المعاينة</div><div>${esc(r.visitDate)||'—'}</div>${r.received?`<div>تاريخ الاستلام</div><div><b>${esc(r.received)}</b></div>`:''}<div>مقدم الطلب</div><div><span class="ltr">${esc(r.createdBy)}</span>${r.company?' — '+esc(r.company):''}</div>
       <div>التفاصيل</div><div style="white-space:pre-wrap">${esc(r.desc)||'—'}</div></div></div>
       ${/notes/.test(st)&&r.lastNote?`<div class="warnmsg"><b>${st==='gc_notes'?'ملاحظات الخليفة':'ملاحظات الرحاب'}:</b><br><span style="white-space:pre-wrap">${esc(r.lastNote)}</span></div>`:''}
       ${act}${res}
@@ -1198,10 +1198,10 @@ function insEdit(id,b){
   busy(b,true);call('api_insEdit',SID,id,{work:val('ie_w'),location:val('ie_l'),visitDate:val('ie_d'),desc:val('ie_x')}).then(()=>{toast('اتحفظ التعديل','ok');if(ROUTE.v==='inspect')VIEWS.inspect();openIns(id);})
     .catch(e=>{$('ie_m').innerHTML=`<div class="err">${esc(e.message)}</div>`;busy(b,false);});
 }
-function insDecide(id,ok,b){
+function insDecide(id,ok,b){const dt=val('in_dt');
   const n=val('in_n').trim();if(!ok&&!n){$('in_m').innerHTML='<div class="err">اكتب الملاحظات عشان المقاول يعرف يصلّح إيه</div>';return;}
-  (ok?ask('تأكيد استلام الأعمال؟',{ok:'✓ تم الاستلام'}):Promise.resolve(true)).then(y=>{if(!y)return;
-  busy(b,true);call('api_insDecide',SID,id,ok,n).then(()=>{toast(ok?'تم الاستلام':'اتبعتت الملاحظات','ok');if(ROUTE.v==='inspect')VIEWS.inspect();openIns(id);})
+  (ok?ask('تأكيد استلام الأعمال'+(dt?' بتاريخ '+dt:'')+'؟',{ok:'✓ تم الاستلام'}):Promise.resolve(true)).then(y=>{if(!y)return;
+  busy(b,true);call('api_insDecide',SID,id,ok,n,ok?dt:'').then(()=>{toast(ok?'تم الاستلام':'اتبعتت الملاحظات','ok');if(ROUTE.v==='inspect')VIEWS.inspect();openIns(id);})
     .catch(e=>{$('in_m').innerHTML=`<div class="err">${esc(e.message)}</div>`;busy(b,false);});});
 }
 function insResubmit(id,b){
