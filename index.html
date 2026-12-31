@@ -119,7 +119,7 @@
     try { history.replaceState({ d: 0 }, '', location.pathname + location.search); } catch (e) {}
     var splash = document.getElementById('splash'), gone = false;
     function unsplash() { if (gone) return; gone = true; splash.style.opacity = 0; setTimeout(function () { splash.style.display = 'none'; }, 200); }
-    var saved = false; try { saved = !!localStorage.getItem('rr_c_boot'); } catch (e) {}
+    var saved = false; try { saved = !!localStorage.getItem('rr_v2_c_boot'); } catch (e) {}
     // فيه نسخة محفوظة: مفيش شاشة انتظار خالص
     if (saved) { gone = true; splash.style.display = 'none'; }
     addEventListener('message', function (ev) { if (window.fromApp(ev) && ev.data && ev.data.t === 'theme') unsplash(); });
